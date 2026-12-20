@@ -21,10 +21,12 @@ assert all(Path(item).name == item and "/" not in item and chr(92) not in item f
 required = {
     "blinn_vert_default.0000010110000.fp",
     "blinn_vert_default.0101200000010.vp",
+    "blinn_vert_default.0000010131000.fp",
+    "deck_default.0.vp", "deck_default.0.fp", "deck_default.1.fp",
     "kub01_tex.bin", "spr_select.bin",
 }
 assert required.issubset(resources), required.difference(resources)
 assert len({item.casefold() for item in resources}) == len(resources)
-# The rest of the mounted inputs come from the Rev B root, ROM and ADX.
-assert len(resources) + 129 <= 480, "Check the number of open files on 414da0c9"
+# The three root files are abc, eeprom.bin and sram.bin.
+assert len(resources) + 3 <= 480, "Check the number of open files on 414da0c9"
 print("Route resources OK")

@@ -19,7 +19,7 @@ def index():
     # tables and models, plus only the shader and voice variants used here.
     wanted=set((root/"abc-resources.txt").read_text().splitlines())
     paths += [p for d in folders for p in sorted((game/d).iterdir())
-              if p.is_file() and (d in ("rom","rom/adx","rom/movie") or p.name in wanted)]
+              if p.is_file() and p.name in wanted]
     missing=wanted.difference(p.name for p in paths)
     if missing:
         raise FileNotFoundError(sorted(missing))
