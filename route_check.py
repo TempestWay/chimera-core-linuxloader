@@ -2,9 +2,7 @@
 import ctypes as c
 from ctypes import wintypes as w
 import struct
-import zipfile
-import tempfile
-from abc_project import out, play, project
+from abc_project import out, play, demos
 
 def limit_cpu():
     k = c.WinDLL("kernel32", use_last_error=True)
@@ -21,18 +19,13 @@ def limit_cpu():
 
 if __name__ == "__main__":
     limit_cpu()
-    lines=["|.............|"]*800
-    lines[150:154]=["|.C...........|"]*4
-    lines[170:173]=["|S............|"]*3
-    lines[320:325]=["|....G........|"]*5
-    route=project("Stream",lines)
-    with tempfile.TemporaryDirectory(dir=out) as folder:
-        path=out/ folder / "probe.chimeraProject"
-        with zipfile.ZipFile(route) as src, zipfile.ZipFile(path,"w") as dst:
-            dst.writestr("project.json",src.read("project.json"))
-            dst.writestr("input.input",src.read("input.input"))
-        play(path,"--frames","800","--dump","Boot=late.bin","--screenshot","799=late.tga","--screenshot","310=choose.tga","--screenshot","500=stream.tga")
+    _,route=demos()
+    play(route,"--frames","800","--dump","Boot=late.bin","--screenshot","799=late.tga",
+         "--screenshot","215=choose.tga","--screenshot","500=stream.tga")
     b=(out/"late.bin").read_bytes()
     print("pc/steps/error/frame",*[hex(x) for x in struct.unpack_from("<4I",b,24)])
     print(b[44:124].split(b"\0")[0],b[172:300].split(b"\0")[0],struct.unpack_from("<16I",b,300))
     print("fault/return/arguments",*[hex(x) for x in struct.unpack_from("<7I",b,128)])
+
+    if struct.unpack_from("<I",b,32)[0]:
+        raise SystemExit("Guest stopped before completing the route probe")

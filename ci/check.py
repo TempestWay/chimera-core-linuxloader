@@ -14,3 +14,9 @@ with zipfile.ZipFile("build/linuxloader-041.chimeraCore") as z:
     for export in [b"FrameAdvance",b"SetGpuBridge",b"GetVideoBgra",b"Init"]:
         assert export+b"\0" in elf
 print("ABC package OK")
+
+resources = Path("abc-resources.txt").read_text().splitlines()
+assert len(set(resources)) == len(resources)
+assert all(Path(item).name == item and "/" not in item and chr(92) not in item for item in resources)
+assert "blinn_vert_default.0000010110000.fp" in resources
+print("Route resources OK")

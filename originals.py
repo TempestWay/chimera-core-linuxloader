@@ -1,6 +1,5 @@
 """Index original Rev B files for Chimera, without repacking the game."""
 import hashlib, json, os
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -28,8 +27,7 @@ def index():
         raise ValueError("Too many simultaneous mounts for Nightly 414da0c9")
     if len({p.name.casefold() for p in paths}) != len(paths):
         raise ValueError("Chimera requires unique basenames")
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        files = list(pool.map(entry, paths))
+    files = [entry(path) for path in paths]
     if files[0]["sha1"] != "2DFFE9C8F6AD783547168820BC219B182906ECB6":
         raise ValueError("Expected After Burner Climax Rev B")
     (out/"original-files.json").write_text(json.dumps(files))

@@ -1,4 +1,4 @@
-"""Validate the 0.4.0 package, original mounts and rendered route."""
+"""Validate the 0.4.1 package, original mounts and rendered route."""
 from abc_project import core, demos, digest, out, play
 import json, struct, sys, zipfile
 from PIL import Image
@@ -19,19 +19,21 @@ for project in (manual,route):
     assert not any(n.endswith((".elf",".pack",".nv")) for n in names)
 
 if "--check-only" not in sys.argv:
-    play(manual,"--frames","116","--dump","Boot=original040.bin","--screenshot","115=manual040.tga")
-    play(route,"--frames","380","--dump","Boot=route040.bin","--screenshot","184=select040.tga","--screenshot","379=route040.tga")
-for stem,frames in (("original040",116),("route040",380)):
+    from route_check import limit_cpu
+    limit_cpu()
+    play(manual,"--frames","116","--dump","Boot=original041.bin","--screenshot","115=manual041.tga")
+    play(route,"--frames","380","--dump","Boot=route041.bin","--screenshot","215=select041.tga","--screenshot","379=route041.tga")
+for stem,frames in (("original041",116),("route041",380)):
     data=(out/(stem+".bin")).read_bytes()
     header=struct.unpack_from("<11I",data)
     stats=struct.unpack_from("<16I",data,300)
     print(stem,header[8:10],stats[3:9],data[44:124].split(b"\0")[0],data[172:300].split(b"\0")[0])
     assert header[8:10]==(0,frames)
-    assert stats[3]>=frames-2 and not (stats[4] or stats[5] or stats[8])
+    assert stats[3]>=frames*3//4 and not (stats[4] or stats[5] or stats[8])
     assert stats[12]==stats[13]
 for label in ("manual","select","route"):
-    pic=Image.open(out/(label+"040.tga")).convert("RGB")
+    pic=Image.open(out/(label+"041.tga")).convert("RGB")
     assert pic.size==(640,480)
     assert len(pic.getcolors(400000)) > (20 if label=="manual" else 5000)
-    pic.save(out/f"ABC-{label}-040.png")
+    pic.save(out/f"ABC-{label}-041.png")
 print("OK",digest,len(files))

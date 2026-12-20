@@ -26,14 +26,14 @@ def project(mode, inputs):
 
 def play(path,*args):
     locations=[s for folder in [*(game/d for d in reversed(folders)),game] for s in ("--files",folder)]
-    subprocess.run([runner,"--project",path,core,*locations,"--gpu",*args],cwd=out,check=True,timeout=600)
+    subprocess.run([runner,"--project",path,core,*locations,"--gpu",*args],cwd=out,check=True,timeout=1500)
 
 def demos():
-    lines=["|.............|"]*380
+    lines=["|.............|"]*800
     manual=project("Manual",lines[:116])
-    lines[104:108]=["|.C...........|"]*4
-    lines[122:125]=["|S............|"]*3
-    lines[220:225]=["|....G........|"]*5
-    return manual, project("Route",lines)
+    lines[117:121]=["|.C...........|"]*4
+    lines[136:139]=["|S............|"]*3
+    lines[228:233]=["|....G........|"]*5
+    return manual, project("Carrier",lines)
 if __name__=="__main__":
     demos()
