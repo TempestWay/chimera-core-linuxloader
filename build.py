@@ -1,0 +1,75 @@
+import json, os, re, subprocess, zipfile
+from pathlib import Path
+from PIL import Image, ImageFont, ImageDraw
+
+root = Path(__file__).resolve().parent
+os.chdir(root)
+out = Path("build")
+out.mkdir(exist_ok=True)
+kit = Path(os.getenv("MINIBOX","../../VCOP3/kit/extern/chimera-common-minibox")).resolve()
+llvm = Path(os.getenv("ProgramFiles(x86)",""))/"Microsoft Visual Studio/2022/BuildTools/VC/Tools/Llvm/x64/bin"
+source = Path(os.getenv("LINUXLOADER","../upstream-linuxloader")) / "src/loader"
+profile = "AFTER_BURNER_CLIMAX_SBLR_REVB"
+config = (source/"config/config.h").read_text(encoding="utf8")
+crc = re.search(r"#define\s+"+profile+r"\s+(0x\w+)", config)[1]
+if crc.lower() != "0xdb9d8396" or profile not in (source/"config/gameData.c").read_text(encoding="utf8"):
+    raise ValueError("Unexpected LinuxLoader game profile")
+(out/"profile.h").write_text(f"#define PROFILE_CRC {crc}u\n")
+
+# Import only the Rev B device entry points from the selected loader.
+patch=(source/"patching/patch.c").read_text(encoding="utf8").split("case "+profile+":",1)[1].split("break;",1)[0]
+hooks=dict((fn,addr) for addr,fn in re.findall(r"detourFunction\((0x[0-9a-fA-F]+), (amDongle\w+)\)",patch))
+with (out/"profile.h").open("a") as f:
+    for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
+        f.write(f"#define ABC_{fn} {hooks[fn]}u\n")
+
+font = ImageFont.truetype("consola.ttf" if os.name=="nt" else "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 20)
+rows = []
+for c in range(128):
+    img = Image.new("1", (15,24))
+    if c >= 32:
+        ImageDraw.Draw(img).text((0,0),chr(c),font=font,fill=1)
+    rows.append([sum(bool(img.getpixel((x,y)))<<x for x in range(15)) for y in range(24)])
+(out/"font.h").write_text("static const unsigned short font[128][24]="+str(rows).replace("[","{").replace("]","}")+";")
+
+(out/"ops.inc").write_bytes(Path("ci/ops.inc").read_bytes())
+def run(*args):
+    subprocess.run(args,check=True)
+
+run(llvm/"clang.exe" if os.name=="nt" else "clang","--target=x86_64-linux-musl","-O2","-ffreestanding","-fno-stack-protector",
+    "-fno-pic","-mcmodel=large","-mno-red-zone","-fvisibility=hidden",
+    "-I",kit/"source/gl","-I",kit/"extern/musl/arch/waterbox","-I",kit/"extern/jsmn","-c","core.c","-o",out/"core.o")
+# Keep immutable game data and the input log outside the resettable guest state.
+link = (kit/"source/guest/linkscript.T").read_text()
+link = link.replace("*(.dynbss)", "*(.bss.replay) abc_zero = .; *(.dynbss)")
+link = link.replace("*(LARGE_COMMON)", "*(LARGE_COMMON) abc_zero_end = .;")
+link = link.replace("*(.ldata .ldata.*", "abc_data = .; *(.ldata .ldata.*")
+link = link.replace(" .gnu.linkonce.l.*)", " .gnu.linkonce.l.*) abc_data_end = .;")
+(out/"abc.T").write_text(link)
+run(llvm/"ld.lld.exe" if os.name=="nt" else "ld.lld","-static","--build-id=sha1","-T",out/"abc.T",
+    "-o",out/"core.wbx",out/"core.o")
+buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
+names = ["P1 "+x for x in buttons]
+cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax"},
+    version="0.4.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[944,4,4,8,32],
+    video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=640,height=480,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
+    audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
+    input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
+    settings=[dict(name="renderer",type="enum",options=["opengl-hw"],default="opengl-hw")],firmware=[])
+class Package(zipfile.ZipFile):
+    def writestr(self, name, data):
+        info=zipfile.ZipInfo(name)
+        super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
+    def write(self, path, name):
+        self.writestr(name,path.read_bytes())
+with Package(out/"linuxloader-040.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+    z.write(out/"core.wbx","core.wbx")
+    z.write(kit/"extern/jsmn/LICENSE","JSMN.txt")
+    z.writestr("waterbox.config",json.dumps(cfg))
+    z.writestr("file_slots.json",json.dumps(dict(slots=[
+        dict(id="game",title="slot.game",min=1,max=1,formats=[""],help="help.game"),
+        dict(id="data",title="slot.data",min=2,max=-1,formats=[],help="help.data")])))
+    z.writestr("languages/en.json",json.dumps(dict(texts={
+        "slot.game":"After Burner Climax Rev B","help.game":"Original abc (DVP-0009B)",
+        "slot.data":"Original game files","help.data":"eeprom.bin, sram.bin, rom and shader files. Open the generated project to attach all files."})))
+    z.writestr("default_keybinds.json",json.dumps(dict(AllTrollers={"Flight":dict(zip(names,"Number1 Number5 F2 F3 Z X C Left Right Up Down A S".split()))})))

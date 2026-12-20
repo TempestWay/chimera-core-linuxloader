@@ -1,0 +1,45 @@
+name: LinuxLoader ABC for Chimera 414da0c9
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: abc-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ToolAssisted-run/chimera-common-minibox
+          ref: d675069680e060c1307453bc2833b99f3006594e
+          path: build/kit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: lindbergh-loader/linuxloader
+          ref: 96334eb3c5bc028d8941ea4e180166f53d06cda7
+          path: build/upstream
+          persist-credentials: false
+      - name: Build and test without game files
+        env:
+          MINIBOX: build/kit
+          LINUXLOADER: build/upstream
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang lld python3-pil fonts-dejavu-core
+          /usr/bin/python3 build.py
+          /usr/bin/python3 ci/check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linuxloader-abc-${{ github.sha }}
+          path: build/linuxloader-040.chimeraCore
+          if-no-files-found: error
+          retention-days: 7

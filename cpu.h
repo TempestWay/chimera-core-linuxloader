@@ -1,0 +1,209 @@
+static U sf, of, pf;
+static U flags(U x, U bits) {
+  U sign = 1u << (bits - 1);
+  x &= sign | (sign - 1);
+  sf = !!(x & sign);
+  zf = !x;
+  pf = !(0x6996 >> ((x ^ (x >> 4)) & 15) & 1);
+  return x;
+}
+static U alu(U f, U x, U y, U bits) {
+  U sign = 1u << (bits - 1), mask = sign | (sign - 1), v = 0, c = cf;
+  x &= mask;
+  y &= mask;
+  cf = of = 0;
+  switch (f) {
+  case 0:
+  case 2:
+    v = x + y + (f == 2 && c);
+    cf = v > mask || v < x || (v == x && f == 2 && c && y == mask);
+    of = !!(~(x ^ y) & (x ^ v) & sign);
+    break;
+  case 1:
+    v = x | y;
+    break;
+  case 3:
+  case 5:
+  case 7:
+    v = x - y - (f == 3 && c);
+    cf = x < y || (x == y && f == 3 && c);
+    of = !!((x ^ y) & (x ^ v) & sign);
+    break;
+  case 4:
+    v = x & y;
+    break;
+  case 6:
+    v = x ^ y;
+    break;
+  }
+  return flags(v, bits);
+}
+static int branch(U cc) {
+  U test[] = {of, cf, zf, cf | zf, sf, pf, sf ^ of, zf | (sf ^ of)};
+  return test[(cc >> 1) & 7] ^ (cc & 1);
+}
+static U ea(U m) {
+  U k = m & 7, a = 0;
+  if (k == 4) {
+    U sib = byte(), index = (sib >> 3) & 7;
+    k = sib & 7;
+    if (index != 4)
+      a = r[index] << (sib >> 6);
+  }
+  a += k == 5 && m < 64 ? imm() : r[k];
+  if (m >> 6 == 1)
+    a += disp();
+  if (m >> 6 == 2)
+    a += imm();
+  return a;
+}
+static U readop(U m, U a, U bits) {
+  U x = m < 192 ? get(a) : bits == 8 ? r[m & 3] >> ((m & 4) * 2) : r[m & 7];
+  return bits == 32 ? x : x & ((1u << bits) - 1);
+}
+static void writeop(U m, U a, U bits, U x) {
+  if (m < 192) {
+    for (U i = 0; i < bits / 8; i++)
+      *address(a + i) = x >> (8 * i);
+    return;
+  }
+  U k = bits == 8 ? m & 3 : m & 7, shift = bits == 8 ? (m & 4) * 2 : 0,
+    mask = bits == 32 ? ~0u : ((1u << bits) - 1) << shift;
+  r[k] = (r[k] & ~mask) | ((x << shift) & mask);
+}
+static U literal(U bits) {
+  if (bits == 8)
+    return byte();
+  if (bits == 16) {
+    U v = get(ip) & 65535;
+    ip += 2;
+    return v;
+  }
+  return imm();
+}
+static void integer(U op, U size) {
+  U bits = (op & 1) ? size : 8;
+  if (op < 64 && (op & 7) >= 4) {
+    U fn = op >> 3, x = alu(fn, r[0], literal(bits), bits);
+    if (fn != 7)
+      writeop(192, 0, bits, x);
+    return;
+  }
+  U m = byte(), k = (m >> 3) & 7, a = m < 192 ? ea(m) : 0;
+  if (op == 0x8d) {
+    r[k] = a;
+    return;
+  }
+  if (op == 0xc6 || op == 0xc7) {
+    writeop(m, a, bits, literal(bits));
+    return;
+  }
+  U x = readop(m, a, bits), y = readop(k + 192, 0, bits);
+  if (op == 0x88 || op == 0x89) {
+    writeop(m, a, bits, y);
+    return;
+  }
+  if (op == 0x8a || op == 0x8b) {
+    writeop(k + 192, 0, bits, x);
+    return;
+  }
+  if (op == 0x84 || op == 0x85) {
+    alu(4, x, y, bits);
+    return;
+  }
+  if (op == 0x81 || op == 0x80 || op == 0x83) {
+    y = op == 0x83 ? disp() : literal(bits);
+    x = alu(k, x, y, bits);
+    if (k != 7)
+      writeop(m, a, bits, x);
+    return;
+  }
+  U f = op >> 3, v = (op & 2) ? alu(f, y, x, bits) : alu(f, x, y, bits);
+  if (f != 7)
+    writeop(op & 2 ? k + 192 : m, a, bits, v);
+}
+static void extended(void) {
+  U code = byte();
+  if (code >= 128 && code < 144) {
+    U d = imm();
+    if (branch(code))
+      ip += d;
+    return;
+  }
+  if (code == 0x31) {
+    r[0] = boot.steps * 30;
+    r[2] = 0;
+    return;
+  }
+  U m = byte(), a = m < 192 ? ea(m) : 0, k = (m >> 3) & 7;
+  if (code == 0x28 || code == 0x29 || code == 0x10 || code == 0x11 ||
+      code == 0x55 || code == 0x57 || code == 0x54 || code == 0x56) {
+    for (U i = 0; i < 4; i++) {
+      U *dst = i ? &lanes[k][i - 1] : &scalar[k],
+        *src = i ? &lanes[m & 7][i - 1] : &scalar[m & 7],
+        v = m < 192 ? get(a + 4 * i) : *src;
+      if (code == 0x29 || code == 0x11) {
+        if (m < 192)
+          put(a + 4 * i, *dst);
+        else
+          *src = *dst;
+      } else if (code == 0x55)
+        *dst = ~*dst & v;
+      else if (code == 0x57)
+        *dst ^= v;
+      else if (code == 0x54)
+        *dst &= v;
+      else if (code == 0x56)
+        *dst |= v;
+      else
+        *dst = v;
+    }
+    return;
+  }
+  if (code == 0x2e || code == 0x2f) {
+    float x = fl(scalar[k]), y = fl(m < 192 ? get(a) : scalar[m & 7]);
+    pf = x != x || y != y;
+    cf = pf || x < y;
+    zf = pf || x == y;
+    sf = of = 0;
+    return;
+  }
+  if (code == 0xab || code == 0xa3 || code == 0xb3) {
+    if (m < 192)
+      a += ((int32_t)r[k] >> 5) * 4;
+    U v = readop(m, a, 32), bit = 1u << (r[k] & 31);
+    cf = !!(v & bit);
+    if (code != 0xa3)
+      writeop(m, a, 32, code == 0xab ? v | bit : v & ~bit);
+    return;
+  }
+  if (code == 0xc1) {
+    U old = readop(m, a, 32);
+    writeop(m, a, 32, alu(0, old, r[k], 32));
+    r[k] = old;
+    return;
+  }
+  if (code == 0xa4 || code == 0xac || code == 0xa5 || code == 0xad) {
+    U n = (code & 1 ? r[1] : byte()) & 31, x = readop(m, a, 32);
+    if (n) {
+      cf = code & 8 ? (x >> (n - 1)) & 1 : (x >> (32 - n)) & 1;
+      writeop(m, a, 32,
+              flags(code & 8 ? (x >> n) | (r[k] << (32 - n))
+                             : (x << n) | (r[k] >> (32 - n)),
+                    32));
+    }
+    return;
+  }
+  if (code >= 144 && code < 160)
+    writeop(m, a, 8, branch(code));
+  else if (code >= 64 && code < 80) {
+    if (branch(code))
+      r[k] = readop(m, a, 32);
+  } else if (code == 0xaf)
+    r[k] *= readop(m, a, 32);
+  else if (code == 0xb6 || code == 0xbe || code == 0xb7 || code == 0xbf) {
+    U x = readop(m, a, code & 1 ? 16 : 8);
+    r[k] = code == 0xbe ? (U)(int8_t)x : code == 0xbf ? (U)(int16_t)x : x;
+  } else
+    boot.error = 2;
+}

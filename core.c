@@ -1,0 +1,265 @@
+#include "syscall_arch.h"
+#include <stddef.h>
+#include <stdint.h>
+#define JSMN_STATIC
+#include "build/profile.h"
+#include "jsmn.h"
+
+#define API __attribute__((visibility("default"), used))
+typedef uint32_t U;
+typedef uint8_t B;
+void *memset(void *p, int c, size_t n) {
+  volatile B *q = p;
+  while (n--)
+    *q++ = c;
+  return p;
+}
+enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbfe00000 };
+#define KEEP __attribute__((section(".bss.replay")))
+static KEEP B file[SIZE + 1];
+static B image[896 << 20], stack[1048576];
+static U pixels[640 * 480], keys;
+static int yielded;
+static U raw[640 * 480];
+static short silence[1600];
+static struct {
+  U crc, segments, entry, imports, main, init, pc, steps, error, frames,
+      buttons;
+  char symbol[80];
+  U stage, fault, ret, args[5], display, idle, width, height;
+  char path[128];
+  U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
+      glRet, recvs, reqs, locks, mask, pkt[4];
+  U shaders, controls[8][8];
+} boot;
+
+static int readAll(const char *name, B *buf, int cap) {
+  long fd = __syscall2(2, (long)name, 0);
+  if (fd < 0)
+    return -1;
+  int n = 0;
+  while (n < cap) {
+    long got = __syscall3(0, fd, (long)(buf + n), cap - n);
+    if (got <= 0) {
+      if (got < 0)
+        n = -1;
+      break;
+    }
+    n += got;
+  }
+  __syscall1(3, fd);
+  return n;
+}
+
+static B *address(U);
+static U word(const B *);
+static U get(U);
+static void put(U, U);
+#include "board.h"
+static int same(const char *, const char *);
+#include "vfs.h"
+static int openGame(void) {
+  // Project mounts are read-only original basenames, including the extensionless ELF.
+  return readAll("abc", file, sizeof file) == SIZE &&
+         readAll("eeprom.bin", nv, 4353) == 4352 &&
+         readAll("sram.bin", nv + 4352, 180225) == 180224;
+}
+static U crc32(const B *p, U n) {
+  U c = ~0u;
+  while (n--) {
+    c ^= *p++;
+    for (int i = 0; i < 8; i++)
+      c = (c >> 1) ^ ((0 - (c & 1)) & 0xedb88320u);
+  }
+  return ~c;
+}
+static U word(const B *p) {
+  return p[0] | p[1] << 8 | p[2] << 16 | (U)p[3] << 24;
+}
+static B *address(U a) {
+  static B invalid[4];
+  if (a - BASE <= sizeof image - 4)
+    return image + (a - BASE);
+  if (a - STACK <= sizeof stack - 4)
+    return stack + (a - STACK);
+  boot.fault = a;
+  boot.error = 1;
+  return invalid;
+}
+static U get(U a) { return word(address(a)); }
+static void put(U a, U x) {
+  B *p = address(a);
+  for (int i = 0; i < 4; i++)
+    p[i] = x >> (8 * i);
+}
+static U dynamic[24];
+static int mapElf(void) {
+  if (word(file) != 0x464c457f || file[4] != 1 || file[5] != 1 ||
+      word(file + 16) != 0x30002 || crc32(file, SIZE) != 0x1fdaecd3)
+    return 0;
+  U table = word(file + 28), dyn = 0, len = 0;
+  if (table > SIZE - 32u * file[44] || file[42] != 32 || file[45])
+    return 0;
+  for (int i = 0; i < file[44]; i++) {
+    B *ph = file + table + 32 * i;
+    U off = word(ph + 4), va = word(ph + 8), n = word(ph + 16),
+      size = word(ph + 20);
+    if (word(ph) == 2) {
+      dyn = va;
+      len = n;
+    }
+    if (word(ph) != 1)
+      continue;
+    if (n > size || n > SIZE || off > SIZE - n || size > sizeof image ||
+        va - BASE > sizeof image - size)
+      return 0;
+    B *dst = image + (va - BASE);
+    for (U j = 0; j < size; j++)
+      dst[j] = j < n ? file[off + j] : 0;
+    boot.segments++;
+  }
+  boot.crc = crc32(image + 10, 0x4000);
+  if (boot.crc != PROFILE_CRC || !dyn || len > 4096)
+    return 0;
+  for (U i = 0; i + 8 <= len; i += 8) {
+    U tag = get(dyn + i);
+    if (!tag)
+      break;
+    if (tag < 24)
+      dynamic[tag] = get(dyn + i + 4);
+  }
+  boot.imports = dynamic[2] / 8;
+  boot.pc = boot.entry = word(file + 24);
+  return !boot.error && dynamic[23] && dynamic[5] && dynamic[6] &&
+         boot.imports <= 4096;
+}
+
+// Resolve a PLT jump through DT_JMPREL, DT_SYMTAB and DT_STRTAB.
+static int resolve(U slot) {
+  U first = get(dynamic[23]), index = (slot - first) / 4;
+  for (U i = index < boot.imports && get(dynamic[23] + 8 * index) == slot
+                 ? index
+                 : 0;
+       i < boot.imports; i++) {
+    U rel = dynamic[23] + 8 * i;
+    if (get(rel) != slot)
+      continue;
+    U info = get(rel + 4);
+    if ((info & 255) != 7)
+      return 0;
+    U name = dynamic[5] + get(dynamic[6] + 16 * (info >> 8));
+    for (U j = 0; j < sizeof boot.symbol - 1; j++) {
+      boot.symbol[j] = *address(name + j);
+      if (!boot.symbol[j])
+        return !boot.error;
+    }
+  }
+  return 0;
+}
+static int same(const char *a, const char *b) {
+  while (*a && *a == *b) {
+    a++;
+    b++;
+  }
+  return *a == *b;
+}
+#include "panel.h"
+#include "startup.h"
+API void _start(void) {}
+static int startGame(void) {
+  if (!mapElf())
+    return 0;
+  sp = STACK + sizeof stack - 64;
+  put(sp, 1);
+  put(sp + 4, sp + 32);
+  put(sp + 32, 0x636261);
+  return 1;
+}
+API const char *GetLoadError(void) {
+  return "Expected original ABCLIMAX files abc (Rev B), eeprom.bin and sram.bin";
+}
+extern B abc_zero[], abc_zero_end[], abc_data[], abc_data_end[];
+static KEEP B initialData[32768], initialNV[sizeof nv];
+enum { HISTORY = 1 << 20 };
+static KEEP uint16_t history[HISTORY];
+
+static void copyBytes(B *dst, const B *src, size_t n) {
+  for (size_t i = 0; i < n; i++)
+    dst[i] = src[i];
+}
+API int Init(void) {
+  size_t size = (uintptr_t)abc_data_end - (uintptr_t)abc_data;
+  if (size > sizeof initialData || !openGame())
+    return 0;
+  copyBytes(initialData, abc_data, size);
+  copyBytes(initialNV, nv, sizeof nv);
+  return startGame();
+}
+static void runFrame(void) {
+  boot.frames++;
+  if ((keys & 2) && !(boot.buttons & 2))
+    coins++;
+  boot.buttons = keys;
+  // The two front-panel switches are active low.
+  ports[0x538] = 0xf9c & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
+  if (yielded) {
+    yielded = 0;
+    push(0xffffffc0);
+    boot.pc = boot.display;
+  }
+  for (int i = 0; i < 500000000 && !boot.error && !yielded; i++)
+    step();
+  if (yielded) boot.limit = 0;
+  if (!yielded && !boot.error)
+    boot.limit = boot.pc;
+  boot.locks = get(0xa0a1800);
+  boot.mask = get(0xa0a1804);
+  boot.gl = glCalls;
+  if (!boot.swaps && boot.error)
+    panel();
+}
+// A fresh driver context cannot use the GL names stored in a CPU snapshot.
+// Recreate the game resources in their original order from recorded inputs.
+API void FrameAdvance(uint64_t ticks) {
+  if (gpu && screen && !gpu(477, (uint64_t)&screen, 0, 0, 0, 0)) {
+    U frame = boot.frames, buttons = keys;
+
+    if (frame > HISTORY) {
+      boot.error = 7;
+      return;
+    }
+    memset(abc_zero, 0, (uintptr_t)abc_zero_end - (uintptr_t)abc_zero);
+    copyBytes(abc_data, initialData, (uintptr_t)abc_data_end - (uintptr_t)abc_data);
+    copyBytes(nv, initialNV, sizeof nv);
+    __asm__ volatile ("" ::: "memory");
+    if (!startGame()) {
+      boot.error = 7;
+      return;
+    }
+    for (U i = 0; i < frame && !boot.error; i++) {
+      keys = history[i];
+      runFrame();
+    }
+    keys = buttons;
+  }
+  if (boot.frames < HISTORY)
+    history[boot.frames] = keys;
+  runFrame();
+}
+API void SetButton(int i, int on) {
+  if ((U)i < 32)
+    keys = on ? keys | (1u << i) : keys & ~(1u << i);
+}
+API void SetAxis(int i, int value) {}
+API U *GetVideoBgra(void) { return pixels; }
+API int GetVideoWidth(void) { return 640; }
+API int GetVideoHeight(void) { return 480; }
+API short *GetAudio(void) { return silence; }
+API int GetAudioSampleCount(void) { return 800; }
+API int GetMemoryDomainCount(void) { return 2; }
+API const char *GetMemoryDomainName(int i) { return i ? "Image" : "Boot"; }
+API void *GetMemoryDomainPtr(int i) {
+  return i ? (void *)image : (void *)&boot;
+}
+API long GetMemoryDomainSize(int i) { return i ? sizeof image : sizeof boot; }
+API int GetMemoryDomainWritable(int i) { return 0; }
