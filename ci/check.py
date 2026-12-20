@@ -23,6 +23,7 @@ required = {
     "blinn_vert_default.0101200000010.vp",
     "blinn_vert_default.0000010131000.fp",
     "deck_default.0.vp", "deck_default.0.fp", "deck_default.1.fp",
+    "as_h010a010.bin", "as_h010a020.bin", "as_h010a030.bin", "as_h010a040.bin",
     "kub01_tex.bin", "spr_select.bin",
 }
 assert required.issubset(resources), required.difference(resources)

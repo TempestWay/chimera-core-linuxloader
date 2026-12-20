@@ -151,6 +151,10 @@ aet_select.bin
 aet_test.bin
 aet_title.bin
 aet_wait.bin
+as_h010a010.bin
+as_h010a020.bin
+as_h010a030.bin
+as_h010a040.bin
 blinn_frag_cubemap.0000000000110.vp
 blinn_frag_cubemap.0000001000110.vp
 blinn_frag_cubemap.0000210130000.fp
@@ -406,13 +410,9 @@ enm_obj.bin
 enm_tex.bin
 filter_tex.bin
 fld_bse02.bin
-fld_cyn01.bin
-fld_ice01.bin
-fld_mch01.bin
 fld_pln.bin
 fld_prl01.bin
 fld_sea.bin
-fld_test.bin
 fld_vly.bin
 kub01_obj.bin
 kub01_tex.bin
