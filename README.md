@@ -1,15 +1,15 @@
-# LinuxLoader 0.4.0 para Chimera
+# LinuxLoader 0.4.1 para Chimera
 
-O Nightly 414da0c9 de 12/12/2026 lista o core em **Games → LinuxLoader → After Burner Climax**. O único sistema é ABCLIMAX, correspondente ao DVP-0009B Rev B. A versão 0.4.0 abre os arquivos originais em modo de leitura. O jogo, a EEPROM, a SRAM e os recursos ficam na pasta ABCLIMAX. Nenhum arquivo do jogo é incorporado ao pacote do core.
+O Nightly 414da0c9 de 12/12/2026 lista o core em **Games → LinuxLoader → After Burner Climax**. O único sistema é ABCLIMAX, correspondente ao DVP-0009B Rev B. A versão 0.4.1 abre os arquivos originais em modo de leitura. O jogo, a EEPROM, a SRAM e os recursos ficam na pasta ABCLIMAX. Nenhum arquivo do jogo é incorporado ao pacote do core.
 
 ## Abrir no Chimera
 
 Reinicie o Chimera para detectar o pacote em cores. Use Abrir projeto com um dos arquivos na pasta build. A criação manual pelo assistente exigiria associar todos os recursos. A primeira conferência dos arquivos pode demorar.
 
-- **ABC-Manual-Original-040-e5b3a7c7.chimeraProject** começa com 116 quadros neutros. Ative a gravação com Q. Pressione e solte 5 na fileira superior para inserir a ficha e depois 1 para Start.
-- **ABC-Route-Original-040-e5b3a7c7.chimeraProject** contém ficha, Start e gatilho gravados. Reproduza em modo somente leitura para acompanhar a seleção do F-14D.
+- **ABC-Manual-Original-041-*.chimeraProject** começa com 116 quadros neutros. Ative a gravação com Q. Pressione e solte 5 na fileira superior para inserir a ficha e depois 1 para Start.
+- **ABC-Route-Original-041-*.chimeraProject** contém ficha, Start e gatilho gravados. Reproduza em modo somente leitura para acompanhar a seleção do F-14D.
 
-Os projetos e estados de versões antigas continuam associados aos respectivos cores. Crie novos estados para a 0.4.0.
+Os projetos e estados de versões antigas continuam associados aos respectivos cores. Crie novos estados para a 0.4.1.
 
 | Tecla | Função |
 | --- | --- |
@@ -28,12 +28,12 @@ O slot game recebe o abc original sem extensão. O slot data recebe eeprom.bin, 
 Use Python 3.11 ou superior com Pillow, Consolas, LLVM x64 do Visual Studio 2022 Build Tools, miniBox em ../../VCOP3/kit e gl-bridge-ops.h em ../../VCOP3/chimera-core-vcop3/build/standalone. ABC_DIR pode indicar outra pasta original e CHIMERA_RUN outro executável de teste.
 
 1. Execute `python originals.py` para conferir o executável e indexar os originais. Repita se mudar os arquivos ou o caminho.
-2. Execute `python build.py` para gerar linuxloader-040.chimeraCore.
+2. Execute `python build.py` para gerar linuxloader-041.chimeraCore.
 3. Execute `python abc_project.py` para criar os projetos. O programa preserva os filmes existentes e informa os identificadores.
 4. Execute `python verify_originals.py` para testar os dois filmes com GPU. O teste verifica os slots, os diagnósticos e os quadros capturados.
 5. Para instalar no Nightly portátil, copie o core para cores e associe build/abc-paths.json como Data/projects/<id>/local-paths.json para cada projeto novo. Não substitua caches de outros projetos.
 
-Os scripts prepare.py, stage_pack.py e os testes 0.3.x pertencem ao fluxo antigo. A 0.4.0 dispensa os arquivos .pack, .nv e .elf gerados.
+Os scripts prepare.py, stage_pack.py e os testes 0.3.x pertencem ao fluxo antigo. A 0.4.1 dispensa os arquivos .pack, .nv e .elf gerados.
 
 ## Limitações
 
@@ -43,3 +43,7 @@ A introdução ainda tem fundo claro. Áudio mudo, rede simulada, threads cooper
 
 - [LinuxLoader 2.0.0](https://github.com/lindbergh-loader/linuxloader/tree/96334eb3c5bc028d8941ea4e180166f53d06cda7) em ../upstream-linuxloader. O build lê config/config.h, config/gameData.c e patching/patch.c. O cálculo do CRC parcial segue mainW.cpp.
 - [LinuxLoader Libretro](https://github.com/WizzardSK/linuxloader-libretro/tree/a52f539985edebb21e0b3f58cd1bfbdf3e9f8149) em ../upstream-libretro. Referência de arquitetura. O core roda dentro do miniBox sem abrir linuxloader.exe.
+
+## GitHub Actions
+
+O workflow core.yml compila em um runner Windows do GitHub e valida o arquivo gerado sem dados da placa. O artefato contém apenas o core. Para testar localmente, extraia o pacote em build e execute python route_check.py após indexar o jogo. Esse teste usa prioridade baixa e limita a árvore do processo a 2% da CPU do Windows. Ele termina sem iniciar o jogo se o limite não puder ser aplicado.

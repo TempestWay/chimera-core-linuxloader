@@ -46,7 +46,7 @@ link = link.replace("*(LARGE_COMMON)", "*(LARGE_COMMON) abc_zero_end = .;")
 link = link.replace("*(.ldata .ldata.*", "abc_data = .; *(.ldata .ldata.*")
 link = link.replace(" .gnu.linkonce.l.*)", " .gnu.linkonce.l.*) abc_data_end = .;")
 (out/"abc.T").write_text(link)
-run("ld.lld" if os.getenv("GITHUB_ACTIONS") or os.name!="nt" else llvm/"ld.lld.exe","-static","--build-id=sha1","-T",out/"abc.T",
+run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static","--build-id=sha1","-T",out/"abc.T",
     "-o",out/"core.wbx",out/"core.o")
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]

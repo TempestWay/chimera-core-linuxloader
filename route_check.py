@@ -2,10 +2,9 @@
 import ctypes as c
 from ctypes import wintypes as w
 import struct
-import subprocess
 import zipfile
 import tempfile
-from abc_project import out, play, demos
+from abc_project import out, play, project
 
 def limit_cpu():
     k = c.WinDLL("kernel32", use_last_error=True)
@@ -22,7 +21,6 @@ def limit_cpu():
 
 if __name__ == "__main__":
     limit_cpu()
-    from abc_project import project
     lines=["|.............|"]*800
     lines[150:154]=["|.C...........|"]*4
     lines[170:173]=["|S............|"]*3
