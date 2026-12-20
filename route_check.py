@@ -20,9 +20,9 @@ def limit_cpu():
 if __name__ == "__main__":
     limit_cpu()
     _,route=demos()
-    play(route,"--frames","800","--dump","Boot=takeoff.bin","--screenshot","799=takeoff.tga",
-         "--screenshot","215=takeoff215.tga","--screenshot","500=takeoff500.tga","--screenshot","690=takeoff690.tga")
-    b=(out/"takeoff.bin").read_bytes()
+    play(route,"--frames","800","--dump","Boot=flight043.bin","--screenshot","799=flight043.tga",
+         "--screenshot","215=flight043215.tga","--screenshot","500=flight043500.tga","--screenshot","690=flight043690.tga")
+    b=(out/"flight043.bin").read_bytes()
     print("pc/steps/error/frame",*[hex(x) for x in struct.unpack_from("<4I",b,24)])
     print(b[44:124].split(b"\0")[0],b[172:300].split(b"\0")[0],struct.unpack_from("<16I",b,300))
     print("fault/return/arguments",*[hex(x) for x in struct.unpack_from("<7I",b,128)])

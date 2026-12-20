@@ -81,8 +81,13 @@ static int graphics(const char *name, U *result) {
     if (w > 4096 || h > 4096)
       return 0;
     U span = compressed ? args.v[6] : w * h * 16 + 8;
-    if (p && (span > sizeof image || p - BASE > sizeof image - span))
-      return 0;
+    if (p && (span > sizeof image || p - BASE > sizeof image - span)) {
+      // ABC's depth-of-field filter builds an RGBA8 lookup row on the
+      // i386 stack. One row has no inter-row padding. Check the whole row.
+      if (compressed || sub || h != 1 || w == 0 || args.v[6] != 0x1908 ||
+          args.v[7] != 0x1401 || p - STACK > sizeof stack - w * 4)
+        return 0;
+    }
     args.ptr = p ? address(p) : 0;
     if (!boot.error)
       checkedGL(compressed ? 317

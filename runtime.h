@@ -312,6 +312,17 @@ static int runtime(const char *name) {
   else if (IS("sprintf") || IS("vsprintf"))
     result = format(a, 1048576, b, IS("sprintf") ? sp + 12 : n);
   else if (IS("printf") || IS("fprintf") || IS("puts") || IS("fflush")) {
+  } else if (IS("strncat")) {
+    U end = a + length(a), i = 0;
+    while (i < n && i < 1048576 && !boot.error) {
+      B ch = *address(b + i);
+      if (!ch) break;
+      *address(end + i) = ch;
+      i++;
+    }
+    if (i == 1048576 && i < n) boot.error = 1;
+    if (!boot.error) *address(end + i) = 0;
+    result = a;
   } else if (IS("strcat")) {
     U end = a + length(a);
     for (U i = 0; i < 65536 && !boot.error; i++)
