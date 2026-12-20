@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2022
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -33,13 +33,13 @@ jobs:
           MINIBOX: build/kit
           LINUXLOADER: build/upstream
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang lld python3-pil fonts-dejavu-core
-          /usr/bin/python3 build.py
-          /usr/bin/python3 ci/check.py
+          python -m pip install Pillow
+          python build.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python ci/check.py
       - uses: actions/upload-artifact@v4
         with:
           name: linuxloader-abc-${{ github.sha }}
-          path: build/linuxloader-040.chimeraCore
+          path: build/linuxloader-041.chimeraCore
           if-no-files-found: error
           retention-days: 7

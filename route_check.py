@@ -22,13 +22,18 @@ def limit_cpu():
 
 if __name__ == "__main__":
     limit_cpu()
-    _,route=demos()
+    from abc_project import project
+    lines=["|.............|"]*800
+    lines[150:154]=["|.C...........|"]*4
+    lines[170:173]=["|S............|"]*3
+    lines[320:325]=["|....G........|"]*5
+    route=project("Stream",lines)
     with tempfile.TemporaryDirectory(dir=out) as folder:
         path=out/ folder / "probe.chimeraProject"
         with zipfile.ZipFile(route) as src, zipfile.ZipFile(path,"w") as dst:
             dst.writestr("project.json",src.read("project.json"))
-            dst.writestr("input.input",src.read("input.input")+b"|.............|\n"*420)
-        play(path,"--frames","800","--dump","Boot=late.bin","--screenshot","799=late.tga")
+            dst.writestr("input.input",src.read("input.input"))
+        play(path,"--frames","800","--dump","Boot=late.bin","--screenshot","799=late.tga","--screenshot","310=choose.tga","--screenshot","500=stream.tga")
     b=(out/"late.bin").read_bytes()
     print("pc/steps/error/frame",*[hex(x) for x in struct.unpack_from("<4I",b,24)])
     print(b[44:124].split(b"\0")[0],b[172:300].split(b"\0")[0],struct.unpack_from("<16I",b,300))

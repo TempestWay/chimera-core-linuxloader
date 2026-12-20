@@ -36,7 +36,7 @@ for c in range(128):
 def run(*args):
     subprocess.run(args,check=True)
 
-run(llvm/"clang.exe" if os.name=="nt" else "clang","--target=x86_64-linux-musl","-O2","-ffreestanding","-fno-stack-protector",
+run("clang" if os.getenv("GITHUB_ACTIONS") or os.name!="nt" else llvm/"clang.exe","--target=x86_64-linux-musl","-O2","-ffreestanding","-fno-stack-protector",
     "-fno-pic","-mcmodel=large","-mno-red-zone","-fvisibility=hidden",
     "-I",kit/"source/gl","-I",kit/"extern/musl/arch/waterbox","-I",kit/"extern/jsmn","-c","core.c","-o",out/"core.o")
 # Keep immutable game data and the input log outside the resettable guest state.
@@ -46,12 +46,12 @@ link = link.replace("*(LARGE_COMMON)", "*(LARGE_COMMON) abc_zero_end = .;")
 link = link.replace("*(.ldata .ldata.*", "abc_data = .; *(.ldata .ldata.*")
 link = link.replace(" .gnu.linkonce.l.*)", " .gnu.linkonce.l.*) abc_data_end = .;")
 (out/"abc.T").write_text(link)
-run(llvm/"ld.lld.exe" if os.name=="nt" else "ld.lld","-static","--build-id=sha1","-T",out/"abc.T",
+run("ld.lld" if os.getenv("GITHUB_ACTIONS") or os.name!="nt" else llvm/"ld.lld.exe","-static","--build-id=sha1","-T",out/"abc.T",
     "-o",out/"core.wbx",out/"core.o")
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax"},
-    version="0.4.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[944,4,4,8,32],
+    version="0.4.1",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[944,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=640,height=480,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
@@ -62,7 +62,7 @@ class Package(zipfile.ZipFile):
         super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     def write(self, path, name):
         self.writestr(name,path.read_bytes())
-with Package(out/"linuxloader-040.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+with Package(out/"linuxloader-041.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(out/"core.wbx","core.wbx")
     z.write(kit/"extern/jsmn/LICENSE","JSMN.txt")
     z.writestr("waterbox.config",json.dumps(cfg))

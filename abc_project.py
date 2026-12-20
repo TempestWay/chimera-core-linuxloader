@@ -2,12 +2,12 @@
 from originals import *
 import subprocess, zipfile
 runner = Path(os.getenv("CHIMERA_RUN",r"H:\EMULADORES\chimera Nightly 2026-12-12 (414da0c9)\bin\chimera-run.exe"))
-core = out / "linuxloader-040.chimeraCore"
+core = out / "linuxloader-041.chimeraCore"
 digest = hashlib.sha256(core.read_bytes()).hexdigest()[:8]
 
 def project(mode, inputs):
     files=json.loads((out/"original-files.json").read_text())
-    path=out/f"ABC-{mode}-Original-040-{digest}.chimeraProject"
+    path=out/f"ABC-{mode}-Original-041-{digest}.chimeraProject"
     if not path.exists():
         with zipfile.ZipFile(core) as package:
             config=json.loads(package.read("waterbox.config"))

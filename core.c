@@ -207,7 +207,8 @@ static void runFrame(void) {
     push(0xffffffc0);
     boot.pc = boot.display;
   }
-  for (int i = 0; i < 500000000 && !boot.error && !yielded; i++)
+  // Bound the cost of a host call while the game streams level assets.
+  for (int i = 0; i < 50000000 && !boot.error && !yielded; i++)
     step();
   if (yielded) boot.limit = 0;
   if (!yielded && !boot.error)
