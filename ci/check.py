@@ -18,5 +18,13 @@ print("ABC package OK")
 resources = Path("abc-resources.txt").read_text().splitlines()
 assert len(set(resources)) == len(resources)
 assert all(Path(item).name == item and "/" not in item and chr(92) not in item for item in resources)
-assert "blinn_vert_default.0000010110000.fp" in resources
+required = {
+    "blinn_vert_default.0000010110000.fp",
+    "blinn_vert_default.0101200000010.vp",
+    "kub01_tex.bin", "spr_select.bin",
+}
+assert required.issubset(resources), required.difference(resources)
+assert len({item.casefold() for item in resources}) == len(resources)
+# The rest of the mounted inputs come from the Rev B root, ROM and ADX.
+assert len(resources) + 129 <= 480, "Check the number of open files on 414da0c9"
 print("Route resources OK")

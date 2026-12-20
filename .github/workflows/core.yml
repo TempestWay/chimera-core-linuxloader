@@ -7,6 +7,10 @@ on:
       - '*.c'
       - '*.h'
       - 'build.py'
+      - 'abc-resources.txt'
+      - 'abc_project.py'
+      - 'originals.py'
+      - 'route_check.py'
       - 'ci/**'
       - '.github/workflows/core.yml'
 permissions:
@@ -41,6 +45,8 @@ jobs:
         run: |
           python -m pip install Pillow
           python build.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m py_compile originals.py abc_project.py route_check.py verify_originals.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python ci/check.py
       - uses: actions/upload-artifact@v4

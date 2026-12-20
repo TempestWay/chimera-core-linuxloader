@@ -7,7 +7,8 @@ digest = hashlib.sha256(core.read_bytes()).hexdigest()[:8]
 
 def project(mode, inputs):
     files=json.loads((out/"original-files.json").read_text())
-    path=out/f"ABC-{mode}-Original-042-{digest}.chimeraProject"
+    assets=hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest()[:6]
+    path=out/f"ABC-{mode}-Original-042-{digest}-{assets}.chimeraProject"
     if not path.exists():
         with zipfile.ZipFile(core) as package:
             config=json.loads(package.read("waterbox.config"))
