@@ -202,7 +202,7 @@ static int graphics(const char *name, U *result) {
     return 1;
   }
   // Accept offsets into buffer objects only, never raw client pointers.
-  static U vertexBuffer, indexBuffer;
+  static U vertexBuffer, indexBuffer, arrayConfigured;
   if (same(name, "glBindBuffer")) {
     if (a == 0x8892)
       vertexBuffer = b;
@@ -238,10 +238,15 @@ static int graphics(const char *name, U *result) {
       ((U *)block)[i] = get(sp + 4 + 4 * i);
     ((uint64_t *)block)[(count + 1) / 2] = offset;
     checkedGL(pointerOp, (uint64_t)block, 0, 0, 0, 0);
+    // glVertexPointer captures the buffer binding. Particle draws may unbind
+    // ARRAY_BUFFER afterwards without losing the configured vertex array.
+    if (pointerOp == 1125 || (pointerOp == 266 && a == 0))
+      arrayConfigured = 1;
     glCalls++;
     return 1;
   }
-  if (same(name, "glDrawArrays") && vertexBuffer) {
+  if (same(name, "glDrawArrays") && (vertexBuffer || arrayConfigured)) {
+    if (b > 0x3ffffff || get(sp+12) > 0x4000000 - b) return 0;
     U args[] = {a, b, get(sp + 12)};
     checkedGL(168, (uint64_t)args, 0, 0, 0, 0);
     glCalls++;
