@@ -28,7 +28,9 @@ O core abre a mídia somente para leitura, descompacta os recursos em RAM sob de
 
 ## Limitações
 
-O leitor aceita ZIP32 com entradas armazenadas ou DEFLATE, até 16.384 entradas, 128 MiB por recurso e 2 MiB de diretório central. A emulação i386 e OpenGL é parcial. O áudio está mudo. A sincronização durante o voo e após LoadState ainda precisa de validação.
+O leitor aceita ZIP32 com entradas armazenadas ou DEFLATE, até 16.384 entradas, 128 MiB por recurso e 2 MiB de diretório central. A emulação i386 e OpenGL é parcial. A introdução ainda pode ficar em branco e há falhas nas bordas da imagem. O core mistura o áudio PCM do jogo em estéreo a 48 kHz. A qualidade do som e a sincronização após LoadState ainda precisam de validação.
+
+Na versão 0.5.3, o teste de 1.200 quadros com o F-15E chegou ao Stage 01 sem erro do core. Para repetir, use o filme Carrier com 400 quadros neutros adicionais e segure Direita nos quadros 189 a 200, contando a partir de zero. A versão anterior esgotava a memória durante a transição de rota porque ignorava a liberação dos blocos.
 
 ## Referências
 
