@@ -6,6 +6,21 @@ root = Path(__file__).resolve().parent
 os.chdir(root)
 out = Path("build")
 out.mkdir(exist_ok=True)
+miniz=Path(os.environ.get("MINIZ","build/miniz"))
+# Only the freestanding inflate implementation, with no allocator or stdio.
+common=(miniz/"miniz_common.h").read_text()
+header=(miniz/"miniz_tinfl.h").read_text()
+src=(miniz/"miniz_tinfl.c").read_text()
+base = """#define MINIZ_NO_STDIO
+#define MINIZ_NO_TIME
+#define MINIZ_NO_MALLOC
+#define MINIZ_EXPORT
+#define MINIZ_LITTLE_ENDIAN 1
+#define MINIZ_HAS_64BIT_REGISTERS 1
+#define MINIZ_USE_UNALIGNED_LOADS_AND_STORES 0
+#define assert(expr) ((void)0)
+"""
+(out/"inflate.inc").write_text(base+re.sub(r"(?m)^#include .*?$","",common+"\n"+header+"\n"+src))
 kit = Path(os.getenv("MINIBOX","../../VCOP3/kit/extern/chimera-common-minibox")).resolve()
 llvm = Path(os.getenv("ProgramFiles(x86)",""))/"Microsoft Visual Studio/2022/BuildTools/VC/Tools/Llvm/x64/bin"
 source = Path(os.getenv("LINUXLOADER","../upstream-linuxloader")) / "src/loader"
@@ -51,7 +66,7 @@ run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static"
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax"},
-    version="0.4.3",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[944,4,4,8,32],
+    version="0.5.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1080,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=640,height=480,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
@@ -62,14 +77,12 @@ class Package(zipfile.ZipFile):
         super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     def write(self, path, name):
         self.writestr(name,path.read_bytes())
-with Package(out/"linuxloader-043.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+with Package(out/"linuxloader-050.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(out/"core.wbx","core.wbx")
-    z.write(kit/"extern/jsmn/LICENSE","JSMN.txt")
+    z.write(miniz/"LICENSE","miniz.txt")
     z.writestr("waterbox.config",json.dumps(cfg))
     z.writestr("file_slots.json",json.dumps(dict(slots=[
-        dict(id="game",title="slot.game",min=1,max=1,formats=[""],help="help.game"),
-        dict(id="data",title="slot.data",min=2,max=-1,formats=[],help="help.data")])))
+        dict(id="game",title="slot.game",min=1,max=1,formats=["zip"],help="help.game")])))
     z.writestr("languages/en.json",json.dumps(dict(texts={
-        "slot.game":"After Burner Climax Rev B","help.game":"Original abc (DVP-0009B)",
-        "slot.data":"Original game files","help.data":"eeprom.bin, sram.bin, rom and shader files. Open the generated project to attach all files."})))
+        "slot.game":"After Burner Climax ZIP","help.game":"Select the original ZIP with abc, rom/ and shader/ at its root."})))
     z.writestr("default_keybinds.json",json.dumps(dict(AllTrollers={"Flight":dict(zip(names,"Number1 Number5 F2 F3 Z X C Left Right Up Down A S".split()))})))

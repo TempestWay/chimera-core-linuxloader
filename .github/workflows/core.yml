@@ -7,7 +7,6 @@ on:
       - '*.c'
       - '*.h'
       - 'build.py'
-      - 'abc-resources.txt'
       - 'abc_project.py'
       - 'originals.py'
       - 'route_check.py'
@@ -38,6 +37,12 @@ jobs:
           ref: 96334eb3c5bc028d8941ea4e180166f53d06cda7
           path: build/upstream
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: richgel999/miniz
+          ref: 293d4db1b7d0ffee9756d035b9ac6f7431ef8492
+          path: build/miniz
+          persist-credentials: false
       - name: Build and test without game files
         env:
           MINIBOX: build/kit
@@ -52,6 +57,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linuxloader-abc-${{ github.sha }}
-          path: build/linuxloader-043.chimeraCore
+          path: build/linuxloader-050.chimeraCore
           if-no-files-found: error
           retention-days: 7

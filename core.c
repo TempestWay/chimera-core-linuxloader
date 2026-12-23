@@ -1,9 +1,7 @@
 #include "syscall_arch.h"
 #include <stddef.h>
 #include <stdint.h>
-#define JSMN_STATIC
 #include "build/profile.h"
-#include "jsmn.h"
 
 #define API __attribute__((visibility("default"), used))
 typedef uint32_t U;
@@ -33,36 +31,46 @@ static struct {
   U shaders, controls[8][8];
 } boot;
 
-static int readAll(const char *name, B *buf, int cap) {
-  long fd = __syscall2(2, (long)name, 0);
-  if (fd < 0)
-    return -1;
-  int n = 0;
-  while (n < cap) {
-    long got = __syscall3(0, fd, (long)(buf + n), cap - n);
-    if (got <= 0) {
-      if (got < 0)
-        n = -1;
-      break;
-    }
-    n += got;
-  }
-  __syscall1(3, fd);
-  return n;
-}
-
 static B *address(U);
 static U word(const B *);
 static U get(U);
 static void put(U, U);
 #include "board.h"
 static int same(const char *, const char *);
+#include "archive.h"
 #include "vfs.h"
+static U crc32(const B *,U);
+static void initBoard(void) {
+  // Reproducible power-on state, independent of previous sessions.
+  memset(nv,0,sizeof nv);
+  nv[14]=2;
+  memcpy(nv+15,"A69E-01A12345678",16);
+  for(U i=0;i<2;i++){
+    B *eth=nv+0xb0+32*i;
+    eth[8]=1; eth[12]=10; eth[15]=1+i;
+    eth[16]=eth[17]=eth[18]=255;
+  }
+  const B credit[]={24,9,1,0,1,0,1,0,1,1,0,1,1,1,1,1,1,1,1,1};
+  memcpy(nv+0x120,credit,sizeof credit);
+  const U sections[][2]={{0,32},{0xa0,16},{0xb0,32},{0xd0,32},{0x100,64}};
+  for(int i=0;i<5;i++){
+    B *dst=nv+sections[i][0];
+    U check=~crc32(dst+4,sections[i][1]-4);
+    memcpy(dst,&check,4);
+  }
+  memcpy(nv+512,nv,512);
+}
 static int openGame(void) {
-  // Project mounts are read-only original basenames, including the extensionless ELF.
-  return readAll("abc", file, sizeof file) == SIZE &&
-         readAll("eeprom.bin", nv, 4353) == 4352 &&
-         readAll("sram.bin", nv + 4352, 180225) == 180224;
+  long fd=__syscall2(2,(long)"rom",0);
+  if(fd<0)return 0;
+  int ok=scanZip(fd);
+  __syscall1(3,fd);
+  if(!ok)return 0;
+  U id=lookupEntry("abc");
+  if(!id || entries[id-1].size!=SIZE || entries[id-1].crc!=0x1fdaecd3 ||
+     !readEntry(id,0,file,SIZE))return 0;
+  initBoard();
+  return 1;
 }
 static U crc32(const B *p, U n) {
   U c = ~0u;
@@ -176,7 +184,7 @@ static int startGame(void) {
   return 1;
 }
 API const char *GetLoadError(void) {
-  return "Expected original ABCLIMAX files abc (Rev B), eeprom.bin and sram.bin";
+  return "Expected After Burner Climax ZIP with abc, rom/ and shader/ at the root";
 }
 extern B abc_zero[], abc_zero_end[], abc_data[], abc_data_end[];
 static KEEP B initialData[32768], initialNV[sizeof nv];
