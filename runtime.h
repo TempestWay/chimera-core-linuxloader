@@ -43,22 +43,19 @@ static int runtime(const char *name) {
            IS("glutMotionFunc")) {
   } else if (IS("malloc") || IS("realloc") || IS("_Znaj") || IS("calloc")) {
     U len = IS("calloc") ? a * b : IS("realloc") ? b : a;
-    if ((IS("calloc") && b && len / b != a) ||
-        heap - BASE > sizeof image - 32 || len > sizeof image - (heap - BASE) - 32) {
-      boot.error = 1;
-      return 1;
+    if(IS("calloc") && b && len/b!=a){boot.error=1;return 1;}
+    result=allocateBlock(len);
+    if(!result)return 1;
+    if(IS("realloc")&&a){
+      U i=findBlock(a);
+      if(i==blockCount||blocks[i].addr!=a||!blocks[i].used)return 0;
+      U prev=blocks[i].used;
+      memcpy(address(result),address(a),len<prev?len:prev);
+      releaseBlock(a);
     }
-    heap = (heap + 31) & ~15u;
-    result = heap;
-    put(result - 4, len);
-    heap += len ? len : 1;
-    if (IS("realloc") && a) {
-      U prev = get(a - 4);
-      if (prev > sizeof image || a - BASE > sizeof image - prev)
-        return 0;
-      for (U i = 0; i < prev && i < len; i++)
-        *address(result + i) = *address(a + i);
-    }
+  } else if (IS("free") || IS("_ZdlPv") || IS("_ZdaPv") ||
+             IS("_ZNSt24__default_alloc_templateILb1ELi0EE10deallocateEPvj")) {
+    releaseBlock(a);
   } else if (IS("sem_init"))
     put(a, n);
   else if (IS("sem_post"))
@@ -67,7 +64,7 @@ static int runtime(const char *name) {
     if (!get(a))
       return 0;
     put(a, get(a) - 1);
-  } else if (IS("free") || IS("_ZdlPv") || IS("_ZdaPv") || IS("setenv") ||
+  } else if (IS("setenv") ||
              IS("getenv") || IS("dlopen") || IS("iopl") || IS("usleep") ||
              IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
              IS("pthread_mutex_lock") || IS("pthread_mutex_unlock") ||
@@ -220,8 +217,7 @@ static int runtime(const char *name) {
     result = pathIs(a, "GL_ARB_vertex_program") ||
              pathIs(a, "GL_ARB_fragment_program") ||
              pathIs(a, "GL_EXT_framebuffer_object");
-  else if (IS("_ZNSt24__default_alloc_templateILb1ELi0EE10deallocateEPvj") ||
-           IS("_ZNSs4_Rep10_M_disposeERKSaIcE") ||
+  else if (IS("_ZNSs4_Rep10_M_disposeERKSaIcE") ||
            IS("_ZNSs4_Rep10_M_destroyERKSaIcE")) {
   } else if (IS("_ZNSsC1ERKSs")) {
     put(a, get(b));

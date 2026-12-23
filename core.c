@@ -28,7 +28,7 @@ static struct {
   char path[128];
   U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
       glRet, recvs, reqs, locks, mask, pkt[4];
-  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses;
+  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes;
 } boot;
 
 static B *address(U);
@@ -242,6 +242,7 @@ static void runFrame(void) {
     boot.limit = boot.pc;
   boot.locks = get(0xa0a1800);
   boot.mask = get(0xa0a1804);
+  boot.heapBytes=heap-BASE;
   mixFrame();
   boot.gl = glCalls;
   if (!boot.swaps && boot.error)

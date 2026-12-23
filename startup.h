@@ -38,6 +38,7 @@ static U imm(void) {
 }
 static U disp(void) { return (U)(int8_t)byte(); }
 #include "cpu.h"
+#include "heap.h"
 #include "gl.h"
 #include "math32.h"
 #include "runtime.h"
@@ -78,13 +79,7 @@ static void imported(U slot) {
                   "_ZNSt24__default_alloc_templateILb1ELi0EE8allocateEj") ||
              same(boot.symbol, "_Znwj")) {
     U n = get(sp + 4);
-    heap = (heap + 15) & ~15u;
-    if (n > BASE + sizeof image - heap) {
-      boot.error = 1;
-      return;
-    }
-    r[0] = heap;
-    heap += n ? n : 1;
+    r[0] = allocateBlock(n);
     ip = pop();
   } else if (same(boot.symbol, "strncpy") || same(boot.symbol, "memcpy") ||
              same(boot.symbol, "memmove") || same(boot.symbol, "memset")) {

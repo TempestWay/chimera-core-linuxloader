@@ -1,7 +1,7 @@
 // The game fills PCM buffers in guest RAM. All cursors, including the
 // fractional sample position, are part of the normal Chimera state.
 typedef struct {
- U size,user,rate,channels,pos,mode,loop,end,data,width,phase,first,last;
+ U size,user,rate,channels,pos,mode,loop,end,data,width,phase,first,last,owned;
  U volume[2],dest[2][8],level[2][8],routed[2];
 } Voice;
 static Voice voices[128];
@@ -60,7 +60,7 @@ static int sound(const char *name,U *result) {
  if(same(name,"SEGAAPI_CreateBuffer")){
   U i=0;while(i<128&&voices[i].size)i++;
   U size=get(a+24);
-  if(!size||i==128||size>sizeof image-32||heap-BASE>sizeof image-size-32)return 0;
+  if(!size||i==128||size>sizeof image-32)return 0;
   Voice *v=voices+i;
   memset(v,0,sizeof *v);
   v->width=get(a+8)==4?1:2;
@@ -69,7 +69,7 @@ static int sound(const char *name,U *result) {
   v->size=v->end=size;v->rate=get(a+4);v->channels=get(a+12);v->user=get(a+20);
   v->pos=v->mode=v->loop=0;
   if(!boot.args[2]||!get(a+32)){
-   heap=(heap+15)&~15u;put(a+32,heap);heap+=size;
+   v->owned=1;put(a+32,allocateBlock(size));
   }
   v->data=get(a+32);
   put(a+28,0);put(boot.args[3],i+1);return 1;
@@ -94,7 +94,7 @@ static int sound(const char *name,U *result) {
  else if(same(name,"SEGAAPI_SetSampleRate"))v->rate=b;
  else if(same(name,"SEGAAPI_SetUserData"))v->user=b;
  else if(same(name,"SEGAAPI_GetUserData"))*result=v->user;
- else if(same(name,"SEGAAPI_DestroyBuffer"))v->size=0;
+ else if(same(name,"SEGAAPI_DestroyBuffer")){if(v->owned)releaseBlock(v->data);v->size=0;}
  else return 0;
  return 1;
 }
