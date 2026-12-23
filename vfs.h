@@ -1,5 +1,5 @@
 // Save only the central directory index and read position per guest handle.
-typedef struct { U id,size,pos; } File;
+typedef struct { U id,size,pos,adx; } File;
 static File handles[16];
 static int fileIO(const char *name, U *result) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2],
@@ -18,6 +18,9 @@ static int fileIO(const char *name, U *result) {
       f->id=id;
       f->size=entries[id-1].size;
       f->pos=0;
+      f->adx=1;
+      for(U k=0;k<8;k++)if(path[k]!="rom/adx/"[k]){f->adx=0;break;}
+      if(f->adx)boot.adxOpens++;
       if (*path=='s') boot.shaders++;
       *result=100+j;
       return 1;
@@ -56,6 +59,7 @@ static int fileIO(const char *name, U *result) {
           (bytes <= sizeof stack && dst - STACK <= sizeof stack - bytes)))
       return 0;
     if(!readEntry(f->id,pos,address(dst),bytes))return 0;
+    if(f->adx)boot.adxReads+=bytes;
     handles[j].pos += bytes;
     *result = count;
   } else

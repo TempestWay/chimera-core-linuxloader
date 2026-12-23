@@ -1,7 +1,7 @@
 import json, zipfile
 from pathlib import Path
 
-with zipfile.ZipFile("build/linuxloader-053.chimeraCore") as z:
+with zipfile.ZipFile("build/linuxloader-054.chimeraCore") as z:
     assert z.testzip() is None
     assert set(z.namelist()) == {"core.wbx","waterbox.config","file_slots.json","languages/en.json","miniz.txt","default_keybinds.json"}
     cfg=json.loads(z.read("waterbox.config"))

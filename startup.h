@@ -141,7 +141,7 @@ static void step(void) {
     return;
   }
   if (ip == 0xffffffd0 && current) {
-    switchTo(0);
+    switchTo(tasks[current].parent);
     boot.pc = ip;
     return;
   }

@@ -18,6 +18,7 @@ static KEEP B file[SIZE + 1];
 static B image[896 << 20], stack[1048576];
 static U pixels[640 * 480], keys;
 static int yielded;
+static U frameStartSteps;
 static U raw[640 * 480];
 static short audioOut[1600];
 static struct {
@@ -28,7 +29,7 @@ static struct {
   char path[128];
   U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
       glRet, recvs, reqs, locks, mask, pkt[4];
-  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes;
+  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads;
 } boot;
 
 static B *address(U);
@@ -223,6 +224,7 @@ API int Init(void) {
   return startGame();
 }
 static void runFrame(void) {
+  frameStartSteps=boot.steps;
   boot.frames++;
   if ((keys & 2) && !(boot.buttons & 2))
     coins++;
@@ -233,6 +235,7 @@ static void runFrame(void) {
     yielded = 0;
     push(0xffffffc0);
     boot.pc = boot.display;
+    tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
   for (int i = 0; i < 50000000 && !boot.error && !yielded; i++)

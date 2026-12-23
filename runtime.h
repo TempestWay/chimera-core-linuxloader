@@ -17,10 +17,13 @@ static int runtime(const char *name) {
   if (IS("usleep") && current) {
     r[0] = 0;
     ip = pop();
-    switchTo(0);
+    tasks[current].wake=boot.frames+1+(U)((uint64_t)a*60/1000000);
+    switchTo(tasks[current].parent);
     return 1;
   } else if (IS("gettimeofday")) {
-    uint64_t us = (uint64_t)boot.frames * 16667 + boot.steps / 100;
+    // A movie frame is exactly 1/60 s. Interpolate only within this frame.
+    uint64_t us = (uint64_t)boot.frames * 1000000 / 60 +
+                  (boot.steps-frameStartSteps)/3001;
     put(a, us / 1000000);
     put(a + 4, us % 1000000);
   } else if (IS("glutDisplayFunc"))
@@ -104,7 +107,7 @@ static int runtime(const char *name) {
     tasks[current].wait = a;
     r[0] = 0;
     ip = pop();
-    switchTo(0);
+    switchTo(tasks[current].parent);
     return 1;
   } else if (IS("pthread_cond_signal") || IS("pthread_cond_broadcast")) {
     for (U i = 1; i <= created; i++)
@@ -112,7 +115,7 @@ static int runtime(const char *name) {
         tasks[i].wait = 0;
         r[0] = 0;
         ip = pop();
-        switchTo(i);
+        resumeWorker(i);
         return 1;
       }
   } else if (IS("pthread_attr_init") || IS("pthread_attr_destroy") ||
