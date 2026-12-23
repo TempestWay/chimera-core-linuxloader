@@ -129,7 +129,9 @@ static int runtime(const char *name) {
     put(n, boot.swaps);
   else if (IS("XOpenDisplay") || IS("glXGetCurrentDisplay"))
     result = 0xa0d0000;
-  else if (IS("glXGetCurrentContext") || IS("glXGetCurrentDrawable") ||
+  else if (IS("glXGetCurrentContext") || IS("glXGetCurrentDrawable"))
+    result = drawable;
+  else if (
            IS("XDefaultScreen") || IS("XRootWindow"))
     result = 1;
   else if (IS("fopen") && pathIs(a, "/proc/bus/pci/00/1f.0"))
@@ -185,8 +187,24 @@ static int runtime(const char *name) {
     put(boot.args[3], 1);
     put(0xa0d0100, 1);
     result = 0xa0d0100;
-  } else if (IS("glXCreateNewContext") || IS("glXCreatePbuffer") ||
-             IS("glXMakeCurrent") || IS("XFree"))
+  } else if (IS("glXCreatePbuffer")) {
+    U width=1024,height=1024;
+    for(U i=0;n && i<32;i++){
+      U key=get(n+i*8);
+      if(!key)break;
+      if(key==0x8041)width=get(n+i*8+4);
+      if(key==0x8040)height=get(n+i*8+4);
+    }
+    if(!width||!height||width>4096||height>4096)return 0;
+    offWidth=width;offHeight=height;
+    boot.pbuffers++;
+    result=2;
+  } else if (IS("glXMakeCurrent")){
+    if(!switchTarget(b))return 0;
+    if(b==2)boot.offPasses++;
+    result=1;
+  } else if (IS("glXCreateNewContext"))result=2;
+  else if (IS("XFree"))
     result = 1;
   else if (graphics(name, &result)) {
   } else if (IS("glGenFencesNV") && a < 1024) {

@@ -19,7 +19,7 @@ static B image[896 << 20], stack[1048576];
 static U pixels[640 * 480], keys;
 static int yielded;
 static U raw[640 * 480];
-static short silence[1600];
+static short audioOut[1600];
 static struct {
   U crc, segments, entry, imports, main, init, pc, steps, error, frames,
       buttons;
@@ -28,7 +28,7 @@ static struct {
   char path[128];
   U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
       glRet, recvs, reqs, locks, mask, pkt[4];
-  U shaders, controls[8][8];
+  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses;
 } boot;
 
 static B *address(U);
@@ -242,6 +242,7 @@ static void runFrame(void) {
     boot.limit = boot.pc;
   boot.locks = get(0xa0a1800);
   boot.mask = get(0xa0a1804);
+  mixFrame();
   boot.gl = glCalls;
   if (!boot.swaps && boot.error)
     panel();
@@ -282,7 +283,7 @@ API void SetAxis(int i, int value) {}
 API U *GetVideoBgra(void) { return pixels; }
 API int GetVideoWidth(void) { return 640; }
 API int GetVideoHeight(void) { return 480; }
-API short *GetAudio(void) { return silence; }
+API short *GetAudio(void) { return audioOut; }
 API int GetAudioSampleCount(void) { return 800; }
 API int GetMemoryDomainCount(void) { return 2; }
 API const char *GetMemoryDomainName(int i) { return i ? "Image" : "Boot"; }

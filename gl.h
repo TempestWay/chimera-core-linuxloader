@@ -1,24 +1,25 @@
 #include "gl-bridge.h"
 static KEEP chimera_gl_bridge_fn gpu;
 API void SetGpuBridge(uint64_t fn) { gpu = (chimera_gl_bridge_fn)fn; }
-static U screen, activeFbo;
-static int makeScreen(void) {
+static U screen, activeFbo, drawable, offscreen, offWidth, offHeight;
+static U defaultTarget(void){return drawable==2?offscreen:screen;}
+static int makeTarget(U *target,U width,U height) {
   if (!gpu)
     return 0;
   U names[2];
   struct {
     U count;
     U *out;
-  } gen = {1, &screen};
+  } gen = {1, target};
   gpu(182, (uint64_t)&gen, 0, 0, 0, 0);
-  U bind[] = {0x8d40, screen};
+  U bind[] = {0x8d40, *target};
   gpu(109, (uint64_t)bind, 0, 0, 0, 0);
   gen.count = 2;
   gen.out = names;
   gpu(184, (uint64_t)&gen, 0, 0, 0, 0);
   for (U i = 0; i < 2; i++) {
     U rb[] = {0x8d41, names[i]},
-      storage[] = {0x8d41, i ? 0x88f0 : 0x8058, 640, 480},
+      storage[] = {0x8d41, i ? 0x88f0 : 0x8058, width, height},
       attach[] = {0x8d40, i ? 0x821a : 0x8ce0, 0x8d41, names[i]};
     gpu(111, (uint64_t)rb, 0, 0, 0, 0);
     gpu(218, (uint64_t)storage, 0, 0, 0, 0);
@@ -26,8 +27,24 @@ static int makeScreen(void) {
   }
   U unbind[] = {0x8d41, 0};
   gpu(111, (uint64_t)unbind, 0, 0, 0, 0);
-  activeFbo = screen;
-  return screen && gpu(125, (uint64_t)bind, 0, 0, 0, 0) == 0x8cd5;
+  activeFbo = *target;
+  return *target && gpu(125, (uint64_t)bind, 0, 0, 0, 0) == 0x8cd5;
+}
+static int makeScreen(void){
+  drawable=1;
+  return makeTarget(&screen,640,480);
+}
+// GLX pbuffers use their own default framebuffer. A shadow pass must not
+// overwrite the back buffer that Chimera reads at glutSwapBuffers.
+static int switchTarget(U id){
+  if(!id)return 1;
+  if(id>2 || !gpu)return 0;
+  if(id==2 && !offscreen && !makeTarget(&offscreen,offWidth,offHeight))return 0;
+  drawable=id;
+  activeFbo=defaultTarget();
+  U bind[]={0x8d40,activeFbo};
+  gpu(109,(uint64_t)bind,0,0,0,0);
+  return 1;
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
@@ -278,10 +295,10 @@ static int graphics(const char *name, U *result) {
     ((U*)block)[2]=640; ((U*)block)[3]=480;
   }
   if (code == 109) {
-    activeFbo = b ? b : screen;
+    activeFbo = b ? b : defaultTarget();
     ((U *)block)[1] = activeFbo;
   }
-  if ((code == 216 || same(name, "glDrawBuffer")) && activeFbo == screen &&
+  if ((code == 216 || same(name, "glDrawBuffer")) && activeFbo == defaultTarget() &&
       (a == 0x404 || a == 0x405)) {
     code = code ? code : 352;
     ((U *)block)[0] = 0x8ce0;
@@ -334,7 +351,7 @@ static int graphics(const char *name, U *result) {
     } args = {a, data};
     if (!boot.error)
       checkedGL(code, (uint64_t)&args, 0, 0, 0, 0);
-    if (code == 190 && a == 0x8ca6 && get(b) == screen)
+    if (code == 190 && a == 0x8ca6 && get(b) == defaultTarget())
       put(b, 0);
   } else if (!boot.error)
     *result = checkedGL(code, (uint64_t)block, 0, 0, 0, 0);
