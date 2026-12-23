@@ -1,15 +1,15 @@
-# LinuxLoader 0.4.3 para Chimera
+# LinuxLoader 0.5.0 para Chimera
 
-O Nightly 414da0c9 de 12/12/2026 lista o core em **Games → LinuxLoader → After Burner Climax**. O único sistema é ABCLIMAX, correspondente ao DVP-0009B Rev B. A versão 0.4.3 abre os arquivos originais em modo de leitura. O jogo, a EEPROM, a SRAM e os recursos ficam na pasta ABCLIMAX. Nenhum arquivo do jogo é incorporado ao pacote do core.
+Não ofereço suporte nem me responsabilizo pelo uso do código.
 
-## Abrir no Chimera
+No Nightly 414da0c9 de 12/12/2026, escolha **Games → LinuxLoader → After Burner Climax**. Selecione apenas o ZIP original com `abc`, `rom/` e `shader/` na raiz. O ZIP de referência tem SHA-1 `AFB3A151D830BFEF3EF7A7E313F305B76D060409`. O nome da distribuição indica Rev. A. O executável interno corresponde ao SHA-1 `2DFFE9C8F6AD783547168820BC219B182906ECB6`.
 
-Reinicie o Chimera para detectar o pacote em cores. Use Abrir projeto com um dos arquivos na pasta build. A criação manual pelo assistente exigiria associar todos os recursos. A primeira conferência dos arquivos pode demorar.
+O core abre a mídia somente para leitura, descompacta os recursos em RAM sob demanda e confere o CRC de cada recurso. EEPROM e SRAM começam em um estado fixo a cada boot e só mudam em memória. Os projetos guardam a identificação do ZIP e os comandos. Mantenha o mesmo ZIP e a mesma versão do core para reproduzir uma gravação. Estados de versões anteriores são incompatíveis.
 
-- **ABC-Manual-Original-043-*.chimeraProject** começa com 116 quadros neutros. Ative a gravação com Q. Pressione e solte 5 na fileira superior para inserir a ficha e depois 1 para Start.
-- **ABC-Carrier-Original-043-*.chimeraProject** contém ficha, Start e gatilho gravados. Reproduza em modo somente leitura para acompanhar a seleção do F-14D.
+## Projetos
 
-Os projetos e estados de versões antigas continuam associados aos respectivos cores. Crie novos estados para a 0.4.3.
+- **ABC-Manual-ZIP-050-*.chimeraProject** começa com 116 quadros neutros. Ative a gravação com Q. Pressione e solte 5 na fileira superior para inserir a ficha e depois 1 para Start.
+- **ABC-Carrier-ZIP-050-*.chimeraProject** contém ficha, Start e gatilho gravados. Reproduza em modo somente leitura.
 
 | Tecla | Função |
 | --- | --- |
@@ -19,31 +19,19 @@ Os projetos e estados de versões antigas continuam associados aos respectivos c
 | Z / X / C | Canhão / míssil / Climax |
 | F2 / F3 | Service / Test. Evite durante o boot normal |
 
-## Como os arquivos são montados
+## Desenvolvimento
 
-O slot game recebe o abc original sem extensão. O slot data recebe eeprom.bin, sram.bin e recursos de rom, rom/as, rom/movie, rom/adx, rom/adx/voice e shader/asm. O Nightly de 12/12 falhou ao montar o 508º arquivo. Para o teste até a rota, cada projeto referencia 480 originais. O projeto usa a lista explícita de abc-resources.txt. Inclui as variantes de shader do convés e do mar, parte das vozes e o F-14D padrão. Inclui a sequência as_h010 da primeira rota. Algumas pinturas alternativas e arquivos de fases posteriores ficaram fora desta seleção. Os pedidos de vozes ausentes retornam falha de abertura normal. Outras cenas podem precisar de mais recursos. O projeto contém nomes e hashes SHA-1. O nome de cada projeto identifica tanto a compilação quanto a seleção de arquivos. Uma alteração nos shaders gera outro projeto e preserva a gravação anterior. A lista privada abc-paths.json guarda caminhos locais para o cache de cada projeto. O arquivo abc-resources.txt contém apenas nomes, sem dados do jogo. Os nomes precisam ser únicos, pois o miniBox monta os arquivos pelo nome base. As alterações da placa permanecem na memória.
-
-## Fluxo de desenvolvimento
-
-Use Python 3.11 ou superior com Pillow, Consolas, LLVM x64 do Visual Studio 2022 Build Tools, miniBox (MINIBOX) e os fontes do linuxloader (LINUXLOADER) nas revisões fixadas em .github/workflows/core.yml. ABC_DIR pode indicar outra pasta original e CHIMERA_RUN outro executável de teste.
-
-1. Execute `python originals.py` para conferir o executável e indexar os originais. Repita se mudar os arquivos ou o caminho.
-2. Extraia o artefato linuxloader-043.chimeraCore do GitHub Actions em build. A compilação local no Windows com `python build.py` é opcional.
-3. Execute `python abc_project.py` para criar os projetos. O programa preserva os filmes existentes e informa os identificadores.
-4. Execute `python verify_originals.py` para testar os dois filmes com GPU. O teste verifica os slots, os diagnósticos e os quadros capturados.
-5. Para instalar no Nightly portátil, copie o core para cores e associe build/abc-paths.json como Data/projects/<id>/local-paths.json para cada projeto novo. Não substitua caches de outros projetos.
-
-A 0.4.3 dispensa os arquivos .pack, .nv e .elf gerados.
+1. Baixe o artefato do GitHub Actions e coloque `linuxloader-050.chimeraCore` em `build`. O workflow fixa as revisões do miniBox, LinuxLoader e miniz e compila sem arquivos de jogo.
+2. Defina `ABC_ZIP` com o caminho completo do ZIP. Execute `python abc_project.py` com Python 3.11 ou superior. O script cria os projetos e registra o caminho local em `build/abc-paths.json`.
+3. No Nightly portátil, copie o core para `cores` e o JSON para `Data/projects/<id>/local-paths.json` para cada projeto novo.
+4. Com Pillow instalado, execute `python verify_originals.py` para comparar o diagnóstico e a imagem dos primeiros 116 quadros nos dois projetos. Use `python route_check.py` para testar 800 quadros. Os testes usam prioridade baixa e limitam a árvore do processo a 2% da CPU no Windows.
 
 ## Limitações
 
-A introdução ainda tem fundo claro. Áudio mudo, rede simulada, threads cooperativas e implementação parcial de i386 e OpenGL. O voo completo ainda não foi validado. Quando um estado perde os objetos OpenGL, a reconstrução repete os comandos registrados desde o boot e pode demorar.
+O leitor aceita ZIP32 com entradas armazenadas ou DEFLATE, até 16.384 entradas, 128 MiB por recurso e 2 MiB de diretório central. A emulação i386 e OpenGL é parcial. O áudio está mudo. A sincronização durante o voo e após LoadState ainda precisa de validação.
 
 ## Referências
 
 - [LinuxLoader 2.0.0](https://github.com/lindbergh-loader/linuxloader/tree/96334eb3c5bc028d8941ea4e180166f53d06cda7) em ../upstream-linuxloader. O build lê config/config.h, config/gameData.c e patching/patch.c. O cálculo do CRC parcial segue mainW.cpp.
 - [LinuxLoader Libretro](https://github.com/WizzardSK/linuxloader-libretro/tree/a52f539985edebb21e0b3f58cd1bfbdf3e9f8149) em ../upstream-libretro. Referência de arquitetura. O core roda dentro do miniBox sem abrir linuxloader.exe.
-
-## GitHub Actions
-
-O workflow core.yml compila em um runner Windows do GitHub e valida o arquivo gerado sem dados da placa. O artefato contém apenas o core. Para testar localmente, extraia o pacote em build e execute python route_check.py após indexar o jogo. Esse teste usa prioridade baixa e limita a árvore do processo a 2% da CPU do Windows. Ele termina sem iniciar o jogo se o limite não puder ser aplicado.
+- [miniz](https://github.com/richgel999/miniz/tree/293d4db1b7d0ffee9756d035b9ac6f7431ef8492) para descompressão DEFLATE.
