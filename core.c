@@ -59,6 +59,25 @@ static void initBoard(void) {
     memcpy(dst,&check,4);
   }
   memcpy(nv+512,nv,512);
+
+  // ABC cabinet EEPROM record. Use a fixed clock and calibrated axes on
+  // every cold start. Blank game settings select a motorized cabinet.
+  B *cfg=nv+4096;
+  memcpy(cfg+4,"SBJJ000\0ABCX",12);
+  cfg[20]=60;
+  cfg[24]=0xef; cfg[25]=3;
+  cfg[36]=0xe9; cfg[37]=3;
+  const B options[]={2,3,1,2,1,0,0,1};
+  const B calibration[]={0x36,0x77,0xb4,0x57,152,216,82,128,172,128,24,24};
+  memcpy(cfg+40,options,sizeof options);
+  memcpy(cfg+60,calibration,sizeof calibration);
+  memset(cfg+72,0x50,56);
+  const U records[][2]={{32,72},{28,72},{0,128}};
+  for(int i=0;i<3;i++){
+    U base=records[i][0], check=~crc32(cfg+base+4,records[i][1]-base-4);
+    memcpy(cfg+base,&check,4);
+  }
+  memcpy(cfg+128,cfg,128);
 }
 static int openGame(void) {
   long fd=__syscall2(2,(long)"rom",0);
