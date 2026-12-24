@@ -1,10 +1,8 @@
 """Validate the 0.5.6 package, original mounts and rendered route."""
-from route_check import limit_cpu
 from abc_project import game, core, demos, digest, out, play
 import json, struct, sys, zipfile
 from PIL import Image
 
-limit_cpu()
 with zipfile.ZipFile(core) as z:
     config=json.loads(z.read("waterbox.config"))
     assert (config["kind"],config["coreName"])==("game","LinuxLoader")

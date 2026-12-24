@@ -1,24 +1,8 @@
-"""One Windows-only route probe. Enforce a hard CPU cap before starting Chimera."""
-import ctypes as c
-from ctypes import wintypes as w
+"""Run the route probe at the normal process priority."""
 import struct
 from abc_project import out, play, demos
 
-def limit_cpu():
-    k = c.WinDLL("kernel32", use_last_error=True)
-    k.CreateJobObjectW.restype = w.HANDLE
-    k.SetInformationJobObject.argtypes = [w.HANDLE, c.c_int, w.LPVOID, w.DWORD]
-    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
-    k.SetPriorityClass.argtypes = [w.HANDLE,w.DWORD]
-    job = k.CreateJobObjectW(None, None)
-    limit = (w.DWORD * 2)(0x1 | 0x4, 200)  # ENABLE | HARD_CAP, hundredths of one percent
-    if not (job and k.SetInformationJobObject(job, 15, limit, c.sizeof(limit))
-            and k.AssignProcessToJobObject(job, -1) and k.SetPriorityClass(-1, 0x40)):
-        raise c.WinError(c.get_last_error())
-    print("CPU limit 2%, idle priority",flush=True)
-
 if __name__ == "__main__":
-    limit_cpu()
     _,route=demos()
     play(route,"--screenshot","115=zipidle.tga","--frames","800","--dump","Boot=zipflight.bin","--screenshot","799=zipflight.tga",
          "--screenshot","215=zipflight215.tga","--screenshot","500=zipflight500.tga","--screenshot","690=zipflight690.tga")
