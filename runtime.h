@@ -21,9 +21,7 @@ static int runtime(const char *name) {
     switchTo(tasks[current].parent);
     return 1;
   } else if (IS("gettimeofday")) {
-    // A movie frame is exactly 1/60 s. Interpolate only within this frame.
-    uint64_t us = (uint64_t)boot.frames * 1000000 / 60 +
-                  (boot.steps-frameStartSteps)/3001;
+    uint64_t us = (uint64_t)boot.frames * 16667 + boot.steps / 100;
     put(a, us / 1000000);
     put(a + 4, us % 1000000);
   } else if (IS("glutDisplayFunc"))

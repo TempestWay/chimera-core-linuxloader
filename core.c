@@ -235,7 +235,7 @@ static void runFrame(void) {
     yielded = 0;
     push(0xffffffc0);
     boot.pc = boot.display;
-    tickWorkers();
+    // Keep 0.5.3 movie timing until streaming playback is validated.
   }
   // Bound the cost of a host call while the game streams level assets.
   for (int i = 0; i < 50000000 && !boot.error && !yielded; i++)
