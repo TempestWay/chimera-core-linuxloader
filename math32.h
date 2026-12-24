@@ -1,3 +1,16 @@
+// x87 FRNDINT uses the guest rounding control, independent of host FP mode.
+static double roundX87(double x, U control) {
+  double mag=__builtin_fabs(x);
+  if (!(mag<0x1p52) || !mag) return x;
+  uint64_t whole=(uint64_t)mag;
+  double part=mag-(double)whole;
+  switch ((control>>10)&3) {
+    case 0: whole+=part>0.5 || (part==0.5 && (whole&1)); break;
+    case 1: whole+=x<0 && part!=0; break;
+    case 2: whole+=x>0 && part!=0; break;
+  }
+  return x<0?-(double)whole:(double)whole;
+}
 typedef union {
   double d;
   U u[2];

@@ -284,7 +284,10 @@ static void step(void) {
           fp[top] = __builtin_fabs(fp[top]);
         else if (m == 0xe0)
           fp[top] = -fp[top];
-        else if (m == 0xfa)
+        else if (m == 0xfc) {
+          fp[top]=roundX87(fp[top],cw);
+          boot.rounds++;
+        } else if (m == 0xfa)
           fp[top] = __builtin_sqrt(fp[top]);
         else if (m == 0xe8 || m == 0xee) {
           top = (top - 1) & 7;
