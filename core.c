@@ -17,7 +17,7 @@ enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbfe00000 };
 static KEEP B file[SIZE + 1];
 static B image[896 << 20], stack[1048576];
 static U pixels[640 * 480], keys;
-static int yielded;
+static int yielded, testEnded;
 static U frameStartSteps;
 static U raw[640 * 480];
 static short audioOut[1600];
@@ -191,6 +191,7 @@ static int same(const char *a, const char *b) {
   }
   return *a == *b;
 }
+#include "saves.h"
 #include "panel.h"
 #include "startup.h"
 API void _start(void) {}
@@ -198,12 +199,17 @@ static int startGame(void) {
   if (!mapElf())
     return 0;
   sp = STACK + sizeof stack - 64;
-  put(sp, 1);
+  put(sp, testBoot ? 2 : 1);
+  if(testBoot){
+    put(sp+8,sp+40);
+    put(sp+40,0x742d); // argv[1] = "-t"
+  }
   put(sp + 4, sp + 32);
   put(sp + 32, 0x636261);
   return 1;
 }
 API const char *GetLoadError(void) {
+  if(saveError)return "Invalid ABC save data. Use the exported ZIP or matching eeprom.bin and sram.bin.";
   return "Expected After Burner Climax ZIP with abc, rom/ and shader/ at the root";
 }
 extern B abc_zero[], abc_zero_end[], abc_data[], abc_data_end[];
@@ -219,11 +225,13 @@ API int Init(void) {
   size_t size = (uintptr_t)abc_data_end - (uintptr_t)abc_data;
   if (size > sizeof initialData || !openGame())
     return 0;
+  if(!loadSettingsAndSaves()){saveError=1;return 0;}
   copyBytes(initialData, abc_data, size);
   copyBytes(initialNV, nv, sizeof nv);
   return startGame();
 }
 static void runFrame(void) {
+  if(testEnded)return;
   frameStartSteps=boot.steps;
   boot.frames++;
   if ((keys & 2) && !(boot.buttons & 2))
@@ -238,8 +246,16 @@ static void runFrame(void) {
     tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
-  for (int i = 0; i < 50000000 && !boot.error && !yielded; i++)
+  for (int i = 0; i < 50000000 && !boot.error && !yielded && !testEnded; i++)
     step();
+  if(testEnded){
+    memset(audioOut,0,sizeof audioOut);
+    for(U i=0;i<640*480;i++)pixels[i]=0xff101c2a;
+    text(42,160,"After Burner Climax / Test complete",0xff62dfc1);
+    text(42,218,"Game > Export Save Data",0xffffffff);
+    text(42,260,"Start a normal project with the ZIP.",0xffffffff);
+    return;
+  }
   if (yielded) boot.limit = 0;
   if (!yielded && !boot.error)
     boot.limit = boot.pc;

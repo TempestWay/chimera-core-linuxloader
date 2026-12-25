@@ -1,0 +1,164 @@
+// Only the two nonvolatile devices are portable between ABC projects.
+#define JSMN_STATIC
+#include "jsmn.h"
+static KEEP U testBoot;
+static int saveError;
+enum { EEPROM_BYTES=4352, SRAM_BYTES=180224 };
+API int GetSaveDataFileCount(void){return 2;}
+API const char *GetSaveDataFileName(int i){
+  return i==0?"eeprom.bin":i==1?"sram.bin":0;
+}
+API int64_t GetSaveDataFileSize(int i){
+  return i==0?EEPROM_BYTES:i==1?SRAM_BYTES:-1;
+}
+API const B *GetSaveDataFileBuffer(int i){
+  return i==0?nv:i==1?nv+EEPROM_BYTES:0;
+}
+
+// The kit mounts settings and slot names as JSON. Only use top-level keys.
+static KEEP char request[8192];
+static KEEP jsmntok_t tokens[128];
+static int parseRequest(int len){
+  jsmn_parser parser;
+  jsmn_init(&parser);
+  int n=jsmn_parse(&parser,request,len,tokens,128);
+  if(n<1 || tokens[0].type!=JSMN_OBJECT)return 0;
+  for(int i=1;i<n;i++)if(tokens[i].type==JSMN_STRING)
+    request[tokens[i].end]=0;
+  return n;
+}
+static int field(int n,const char *key){
+  for(int i=1;i+1<n;){
+    if(same(request+tokens[i].start,key))return i+1;
+    int end=tokens[i+1].end;
+    i+=2;
+    while(i<n && tokens[i].start<end)i++;
+  }
+  return 0;
+}
+static const char *stringField(int n,const char *key){
+  int i=field(n,key);
+  return i && tokens[i].type==JSMN_STRING?request+tokens[i].start:"";
+}
+static int readJson(const char *name){
+  long fd=__syscall2(2,(long)name,0);
+  if(fd<0)return 0;
+  long n=__syscall3(0,fd,(long)request,sizeof request);
+  __syscall1(3,fd);
+  return n>0 && n<sizeof request?parseRequest(n):0;
+}
+static int loadSettingsAndSaves(void){
+  int n=readJson("settings");
+  testBoot=same(stringField(n,"boot"),"test");
+  n=readJson("slots");
+  if(!n)return 0;
+  int a=field(n,"savedata");
+  if(!a)return 1;
+  if(tokens[a].type!=JSMN_ARRAY || a+tokens[a].size>=n)return 0;
+  U seen=0;
+  for(int j=1;j<=tokens[a].size;j++){
+    if(tokens[a+j].type!=JSMN_STRING)return 0;
+    const char *name=request+tokens[a+j].start;
+    int i=same(name,"eeprom.bin")?0:same(name,"sram.bin")?1:-1;
+    if(i<0 || (seen&(1u<<i)))return 0;
+    seen|=1u<<i;
+    long fd=__syscall2(2,(long)name,0);
+    if(fd<0)return 0;
+    U len=GetSaveDataFileSize(i);
+    int ok=__syscall3(8,fd,0,2)==len && readAt(fd,0,nv+(i?EEPROM_BYTES:0),len);
+    __syscall1(3,fd);
+    if(!ok)return 0;
+  }
+  if(seen&2){
+    const B *ram=nv+EEPROM_BYTES;
+    U i=0;
+    while(i<SRAM_BYTES && !ram[i])i++;
+    if(i<SRAM_BYTES && word(ram+0xc00c)!=0x58434241 &&
+       word(ram+0x1c00c)!=0x58434241)return 0;
+  }
+  for(int i=0;i<2;i++){
+    B *p=nv+4096+128*i;
+    if(word(p+12)!=0x58434241 || word(p)!=~crc32(p+4,124) ||
+       word(p+28)!=~crc32(p+32,40) || word(p+32)!=~crc32(p+36,36))return 0;
+  }
+  return 1;
+}
+
+// Freestanding equivalent of the kit's SaveData.qml endpoint. Only write
+// the temporary Waterbox mount handed to us for an explicit export.
+static KEEP B saveZip[EEPROM_BYTES+SRAM_BYTES+256];
+static KEEP int didExport;
+static B *zip16(B *p,U x){*p++=x; *p++=x>>8; return p;}
+static B *zip32(B *p,U x){return zip16(zip16(p,x),x>>16);}
+static U makeSaveZip(void){
+  B *p=saveZip;
+  U off[2],crc[2],central=0;
+  // ZIP32, stored files, fixed DOS date. No host timestamps.
+  for(int dir=0;dir<2;dir++){
+    if(dir)central=p-saveZip;
+    for(int i=0;i<2;i++){
+      const char *name=GetSaveDataFileName(i);
+      U len=GetSaveDataFileSize(i),nl=0;
+      while(name[nl])nl++;
+      const B *src=GetSaveDataFileBuffer(i);
+      if(dir){
+        p=zip32(p,0x02014b50);
+        p=zip16(p,20);
+      }else{
+        off[i]=p-saveZip;
+        crc[i]=crc32(src,len);
+        p=zip32(p,0x04034b50);
+      }
+      p=zip16(p,20);
+      p=zip32(p,0);
+      p=zip32(p,0x210000);
+      p=zip32(p,crc[i]);
+      p=zip32(p,len);
+      p=zip32(p,len);
+      p=zip16(p,nl);
+      p=zip16(p,0);
+      if(dir){
+        memset(p,0,10);p+=10;
+        p=zip32(p,off[i]);
+      }
+      memcpy(p,name,nl);p+=nl;
+      if(!dir){memcpy(p,src,len);p+=len;}
+    }
+  }
+  U size=p-saveZip-central;
+  p=zip32(p,0x06054b50);
+  p=zip32(p,0);
+  p=zip16(zip16(p,2),2);
+  p=zip32(p,size);
+  p=zip32(p,central);
+  return zip16(p,0)-saveZip;
+}
+API uintptr_t WindowRequestBuffer(int32_t size){
+  return size>=0 && size<sizeof request?(uintptr_t)request:0;
+}
+API uintptr_t WindowRequest(int32_t len){
+  int n=WindowRequestBuffer(len)?parseRequest(len):0;
+  if(!same(stringField(n,"window"),"kit.savedata"))
+    return (uintptr_t)"{\"error\":\"kit.no_such_window\"}";
+  const char *op=stringField(n,"op");
+  if(same(op,"describe"))
+    return (uintptr_t)"{\"properties\":[{\"name\":\"files\"},{\"name\":\"count\"},{\"name\":\"last\"},{\"name\":\"suggested\"}]}";
+  if(same(op,"get")){
+#define ABC_SAVE_INFO "{\"properties\":{\"files\":\"eeprom.bin (4352)\\nsram.bin (180224)\",\"count\":2,\"suggested\":\"{game} {date}.zip\",\"last\":"
+    return (uintptr_t)(didExport?ABC_SAVE_INFO "\"ABC save ZIP\"}}":ABC_SAVE_INFO "\"\"}}");
+#undef ABC_SAVE_INFO
+  }
+  const char *path=stringField(n,"file");
+  if(!same(op,"file") || !same(stringField(n,"purpose"),"export") ||
+     !same(stringField(n,"mode"),"write") || !*path)
+    return (uintptr_t)"{\"error\":\"kit.no_command\"}";
+  didExport=0;
+  long fd=__syscall4(257,-100,(long)path,1|64|512,0644);
+  if(fd<0)return (uintptr_t)"{\"error\":\"kit.file_unopened\"}";
+  U size=makeSaveZip();
+  long written=__syscall3(1,fd,(long)saveZip,size);
+  if(__syscall1(3,fd)!=0 || written!=size)
+    return (uintptr_t)"{\"error\":\"kit.savedata.not_written\"}";
+  didExport=1;
+  return (uintptr_t)"{}";
+}

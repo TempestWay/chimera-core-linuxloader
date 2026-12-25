@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ToolAssisted-run/chimera-common-minibox
-          ref: d675069680e060c1307453bc2833b99f3006594e
+          ref: a6406c9cc467be74f0d9c052066a1a9fb5e469bb
           path: build/kit
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -57,6 +57,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linuxloader-abc-${{ github.sha }}
-          path: build/linuxloader-058.chimeraCore
+          path: build/linuxloader-059.chimeraCore
           if-no-files-found: error
           retention-days: 7

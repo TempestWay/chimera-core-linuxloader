@@ -102,6 +102,9 @@ static void imported(U slot) {
   } else if (same(boot.symbol, "__cxa_atexit")) {
     r[0] = 0;
     ip = pop(); // No teardown in the boot probe.
+  } else if (testBoot && same(boot.symbol,"SEGAAPI_Exit")) {
+    // The cabinet would reboot. Keep the board available for export.
+    testEnded=1;
   } else if (!runtime(boot.symbol))
     boot.error = 4;
 }

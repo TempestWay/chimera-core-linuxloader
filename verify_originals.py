@@ -1,4 +1,4 @@
-"""Validate the 0.5.8 package, original mounts and rendered route."""
+"""Validate the 0.5.9 package, original mounts and rendered route."""
 from abc_project import game, core, demos, digest, out, play
 import json, struct, sys, zipfile
 from PIL import Image
@@ -7,7 +7,8 @@ with zipfile.ZipFile(core) as z:
     config=json.loads(z.read("waterbox.config"))
     assert (config["kind"],config["coreName"])==("game","LinuxLoader")
     assert config["systemNames"]=={config["systemId"]:"After Burner Climax"}
-    slot,=json.loads(z.read("file_slots.json"))["slots"]
+    slot,save=json.loads(z.read("file_slots.json"))["slots"]
+    assert save["id"]=="savedata" and save["min"]==0
     assert slot["id"]=="game" and slot["formats"]==["zip"] and slot["min"]==slot["max"]==1
 
 manual,route=demos()

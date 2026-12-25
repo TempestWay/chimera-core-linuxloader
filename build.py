@@ -66,23 +66,31 @@ run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static"
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax"},
-    version="0.5.8",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1080,4,4,8,32],
+    version="0.5.9",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1080,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=640,height=480,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
-    settings=[dict(name="renderer",type="enum",options=["opengl-hw"],default="opengl-hw")],firmware=[])
+    settings=[dict(name="renderer",type="enum",options=["opengl-hw"],default="opengl-hw"),
+              dict(name="boot",type="enum",options=["normal","test"],default="normal")],firmware=[],
+    windows=[dict(id="kit.savedata",menu="kit.savedata.menu",qml="windows/kit/SaveData.qml")])
 class Package(zipfile.ZipFile):
     def writestr(self, name, data):
         info=zipfile.ZipInfo(name)
         super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     def write(self, path, name):
         self.writestr(name,path.read_bytes())
-with Package(out/"linuxloader-058.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+with Package(out/"linuxloader-059.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(out/"core.wbx","core.wbx")
     z.write(miniz/"LICENSE","miniz.txt")
     z.writestr("waterbox.config",json.dumps(cfg))
     z.writestr("file_slots.json",json.dumps(dict(slots=[
-        dict(id="game",title="slot.game",min=1,max=1,formats=["zip"],help="help.game")])))
+        dict(id="game",title="slot.game",min=1,max=1,formats=["zip"],help="help.game"),
+        dict(id="savedata",title="slot.savedata",min=0,max=2,formats=["bin"],help="help.savedata")])))
+    w=kit/"source/guest/windows"
+    z.write(w/"qml/SaveData.qml","windows/kit/SaveData.qml")
     z.writestr("languages/en.json",json.dumps(dict(texts={
+        **json.loads((w/"languages/en.json").read_text(encoding="utf8"))["texts"],
+        "slot.savedata":"ABC save data (optional)",
+        "help.savedata":"Use the ZIP from Game > Export Save Data, or eeprom.bin and sram.bin.",
         "slot.game":"After Burner Climax ZIP","help.game":"Select the original ZIP with abc, rom/ and shader/ at its root."})))
     z.writestr("default_keybinds.json",json.dumps(dict(AllTrollers={"Flight":dict(zip(names,"Number1 Number5 F2 F3 Z X C Left Right Up Down A S".split()))})))
