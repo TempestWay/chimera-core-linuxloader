@@ -2,6 +2,7 @@
 typedef struct {
   U regs[8], pc, wait, xmm[8][4], ft;
   double f[8];
+  Packed packed[8];
   U parent, wake, carry, zero, sign, overflow, parity, control, status;
 } Task;
 static Task tasks[12];
@@ -15,6 +16,7 @@ static void switchTo(U next) {
   cf=dst->carry; zf=dst->zero; sf=dst->sign; of=dst->overflow; pf=dst->parity;
   cw=dst->control; sw=dst->status;
   for (U i = 0; i < 8; i++) {
+    src->packed[i]=mmx[i];mmx[i]=dst->packed[i];
     src->regs[i] = r[i];
     r[i] = dst->regs[i];
     src->f[i] = fp[i];

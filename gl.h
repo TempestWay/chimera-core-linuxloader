@@ -30,21 +30,73 @@ static int makeTarget(U *target,U width,U height) {
   activeFbo = *target;
   return *target && gpu(125, (uint64_t)bind, 0, 0, 0, 0) == 0x8cd5;
 }
+typedef struct {U viewport[4],scissor[4],test;} RectState;
+static RectState rects[3];
+static U restoreFB,restoreTexture;
 static int makeScreen(void){
   drawable=1;
-  return makeTarget(&screen,640,480);
+  rects[1]=(RectState){{0,0,640,480},{0,0,640,480},0};
+  if(!makeTarget(&screen,640,480))return 0;
+  struct {U n;U *out;} gen={1,&restoreFB};
+  gpu(182,(uint64_t)&gen,0,0,0,0);
+  gen.out=&restoreTexture;
+  gpu(186,(uint64_t)&gen,0,0,0,0);
+  return restoreFB && restoreTexture;
 }
 // GLX pbuffers use their own default framebuffer. A shadow pass must not
 // overwrite the back buffer that Chimera reads at glutSwapBuffers.
+static void loadRects(U id){
+  RectState *rs=rects+id;
+  gpu(267,(uint64_t)rs->viewport,0,0,0,0);
+  gpu(221,(uint64_t)rs->scissor,0,0,0,0);
+  U test=0xc11;
+  gpu(rs->test?172:165,(uint64_t)&test,0,0,0,0);
+}
 static int switchTarget(U id){
   if(!id)return 1;
   if(id>2 || !gpu)return 0;
   if(id==2 && !offscreen && !makeTarget(&offscreen,offWidth,offHeight))return 0;
+  if(!rects[id].viewport[2]){
+    U w=id==2?offWidth:640,h=id==2?offHeight:480;
+    rects[id]=(RectState){{0,0,w,h},{0,0,w,h},0};
+  }
   drawable=id;
   activeFbo=defaultTarget();
   U bind[]={0x8d40,activeFbo};
   gpu(109,(uint64_t)bind,0,0,0,0);
+  loadRects(id);
   return 1;
+}
+// Chimera restores guest RAM immediately but the retained GL color buffer
+// still belongs to the frame before the load. Restore color without ticking
+// the game. raw holds the original bottom-up BGRA, including alpha.
+static void restoreColor(void){
+  U all=0xfffff,store=1,scissor=0xc11;
+  gpu(1000,(uint64_t)&all,0,0,0,0);
+  gpu(1123,(uint64_t)&store,0,0,0,0);
+  gpu(165,(uint64_t)&scissor,0,0,0,0);
+  U unpack[]={0x88ec,0};
+  gpu(104,(uint64_t)unpack,0,0,0,0);
+  for(U name=0xcf2;name<=0xcf5;name++){
+    U arg[]={name,name==0xcf5?4:0};
+    gpu(211,(uint64_t)arg,0,0,0,0);
+  }
+  U tex[]={0xde1,restoreTexture};
+  gpu(113,(uint64_t)tex,0,0,0,0);
+  struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,640,480,0,0x80e1,0x1401},raw};
+  gpu(227,(uint64_t)&upload,0,0,0,0);
+  U rb[]={0x8ca8,restoreFB},db[]={0x8ca9,screen};
+  gpu(109,(uint64_t)rb,0,0,0,0);
+  gpu(109,(uint64_t)db,0,0,0,0);
+  U attach[]={0x8ca8,0x8ce0,0xde1,restoreTexture,0};
+  gpu(178,(uint64_t)attach,0,0,0,0);
+  U blit[]={0,0,640,480,0,0,640,480,0x4000,0x2600};
+  gpu(120,(uint64_t)blit,0,0,0,0);
+  U back[]={0x8d40,activeFbo};
+  gpu(109,(uint64_t)back,0,0,0,0);
+  gpu(1121,0,0,0,0,0);
+  gpu(997,0,0,0,0,0);
+  loadRects(drawable);
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
@@ -294,6 +346,11 @@ static int graphics(const char *name, U *result) {
   if ((code==267 || code==221) && activeFbo==screen && get(sp+12)==1024 && get(sp+16)==1024) {
     ((U*)block)[2]=640; ((U*)block)[3]=480;
   }
+  if(code==267||code==221){
+    RectState *rs=rects+drawable;
+    memcpy(code==267?rs->viewport:rs->scissor,block,16);
+  }
+  if((code==172||code==165)&&a==0xc11)rects[drawable].test=code==172;
   if (code == 109) {
     activeFbo = b ? b : defaultTarget();
     ((U *)block)[1] = activeFbo;

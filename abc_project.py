@@ -2,12 +2,12 @@
 from originals import *
 import subprocess, zipfile
 runner = Path(os.getenv("CHIMERA_RUN",r"H:\EMULADORES\chimera Nightly 2026-12-12 (414da0c9)\bin\chimera-run.exe"))
-core = out / "linuxloader-056.chimeraCore"
+core = out / "linuxloader-057.chimeraCore"
 digest = hashlib.sha256(core.read_bytes()).hexdigest()[:8]
 
 def project(mode, inputs, files):
     assets=hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest()[:6]
-    path=out/f"ABC-{mode}-ZIP-056-{digest}-{assets}.chimeraProject"
+    path=out/f"ABC-{mode}-ZIP-057-{digest}-{assets}.chimeraProject"
     if not path.exists():
         with zipfile.ZipFile(core) as package:
             config=json.loads(package.read("waterbox.config"))
@@ -29,11 +29,12 @@ def play(path,*args):
 
 def demos():
     files=index()
-    lines=["|.............|"]*800
+    lines=["|.............|"]*1700
     manual=project("Manual",lines[:116],files)
     lines[117:121]=["|.C...........|"]*4
     lines[136:139]=["|S............|"]*3
     lines[228:233]=["|....G........|"]*5
+    lines[930:934]=["|S............|"]*4
     return manual, project("Carrier",lines,files)
 if __name__=="__main__":
     demos()

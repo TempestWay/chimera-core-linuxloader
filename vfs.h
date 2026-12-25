@@ -20,7 +20,11 @@ static int fileIO(const char *name, U *result) {
       f->pos=0;
       f->adx=1;
       for(U k=0;k<8;k++)if(path[k]!="rom/adx/"[k]){f->adx=0;break;}
-      if(f->adx)boot.adxOpens++;
+      if(f->adx){
+        boot.adxOpens++;
+        if(path[8]=='v'&&path[9]=='o')f->adx=2;
+        else if(f->size>512*1024)f->adx=3;
+      }
       if (*path=='s') boot.shaders++;
       *result=100+j;
       return 1;
@@ -60,6 +64,8 @@ static int fileIO(const char *name, U *result) {
       return 0;
     if(!readEntry(f->id,pos,address(dst),bytes))return 0;
     if(f->adx)boot.adxReads+=bytes;
+    if(f->adx==2)boot.voiceBytes+=bytes;
+    if(f->adx==3)boot.bgmBytes+=bytes;
     handles[j].pos += bytes;
     *result = count;
   } else

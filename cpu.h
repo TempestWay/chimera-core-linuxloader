@@ -122,8 +122,61 @@ static void integer(U op, U size) {
   if (f != 7)
     writeop(op & 2 ? k + 192 : m, a, bits, v);
 }
+// Packed integers used by the game's software MPEG decoder.
+typedef union { uint64_t q; U d[2]; int16_t w[4]; } Packed;
+static Packed mmx[8];
+static int16_t clamp16(int x){return x>32767?32767:x< -32768?-32768:x;}
+static int packedOp(U code){
+  if(code==0x77)return 1;
+  switch(code){
+    case 0xc4:case 0x70:case 0x6f:case 0x7f:case 0x6b:
+    case 0xfe:case 0xfd:case 0xed:case 0xf5:case 0xe5:case 0xeb:
+    case 0x71:case 0x72:case 0xfa:case 0xe9:break;
+    default:return 0;
+  }
+  U m=byte(),a=m<192?ea(m):0,k=m>>3&7,j=m&7;
+  Packed x=mmx[k],y;
+  if(code==0xc4){
+    U value=readop(m,a,16);
+    mmx[k].w[byte()&3]=value;
+    return 1;
+  }
+  if(code==0x7f){
+    if(m>=192)mmx[j]=x;
+    else {put(a,x.d[0]);put(a+4,x.d[1]);}
+    return 1;
+  }
+  if(m>=192)y=mmx[j];
+  else {y.d[0]=get(a);y.d[1]=get(a+4);}
+  if(code==0x71||code==0x72){
+    if(m<192||k!=4){boot.error=2;return 1;}
+    U n=byte();
+    if(code==0x71)for(int i=0;i<4;i++)mmx[j].w[i]=y.w[i]>>(n>15?15:n);
+    else for(int i=0;i<2;i++)mmx[j].d[i]=(int32_t)y.d[i]>>(n>31?31:n);
+    return 1;
+  }
+  U sh=code==0x70?byte():0;
+  for(int i=0;i<4;i++){
+    int l=x.w[i],rgt=y.w[i];
+    switch(code){
+      case 0x6f:mmx[k].w[i]=rgt;break;
+      case 0x70:mmx[k].w[i]=y.w[(sh>>(i*2))&3];break;
+      case 0x6b:mmx[k].w[i]=clamp16((int32_t)(i<2?x.d[i]:y.d[i-2]));break;
+      case 0xed:mmx[k].w[i]=clamp16(l+rgt);break;
+      case 0xfd:mmx[k].w[i]=l+rgt;break;
+      case 0xe9:mmx[k].w[i]=clamp16(l-rgt);break;
+      case 0xe5:mmx[k].w[i]=(l*rgt)>>16;break;
+      case 0xeb:mmx[k].w[i]=l|rgt;break;
+      case 0xfe:if(i<2)mmx[k].d[i]=x.d[i]+y.d[i];break;
+      case 0xfa:if(i<2)mmx[k].d[i]=x.d[i]-y.d[i];break;
+      case 0xf5:if(!(i&1))mmx[k].d[i/2]=(U)(l*rgt)+(U)(x.w[i+1]*y.w[i+1]);break;
+    }
+  }
+  return 1;
+}
 static void extended(void) {
   U code = byte();
+  if(packedOp(code))return;
   if (code >= 128 && code < 144) {
     U d = imm();
     if (branch(code))

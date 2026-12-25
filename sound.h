@@ -6,7 +6,7 @@ typedef struct {
 } Voice;
 static Voice voices[128];
 static void mixFrame(void){
- int mix[1600]={0};
+ int mix[1600]={0},stereo=0;
  for(U i=0;i<128;i++){
   Voice *v=voices+i;
   if(!v->size||v->mode!=1)continue;
@@ -38,6 +38,7 @@ static void mixFrame(void){
    const B *src=image+(v->data-BASE)+v->pos;
    for(U c=0;c<v->channels;c++,src+=v->width){
     int x=v->width==2?(int16_t)(src[0]|src[1]<<8):((int)src[0]-128)*256;
+    if(v->channels==2 && x && (gain[c][0]||gain[c][1]))stereo=1;
     for(int k=0;k<2;k++)mix[2*t+k]+=((int64_t)x*gain[c][k])>>16;
    }
    v->phase+=v->rate;
@@ -47,11 +48,13 @@ static void mixFrame(void){
  }
  U peak=0;
  for(int i=0;i<1600;i++){
-  int x=mix[i]/2;
+  int x=mix[i]/4; // leave headroom for concurrent BGM, speech and effects
+  if(x>32767||x< -32768)boot.clipSamples++;
   audioOut[i]=x>32767?32767:x< -32768?-32768:x;
   U magnitude=audioOut[i]<0?-audioOut[i]:audioOut[i];
   if(magnitude>peak)peak=magnitude;
  }
+ if(stereo)boot.stereoFrames++;
  if(peak)boot.audioFrames++;
  if(peak>boot.audioPeak)boot.audioPeak=peak;
 }

@@ -21,7 +21,8 @@ static int runtime(const char *name) {
     switchTo(tasks[current].parent);
     return 1;
   } else if (IS("gettimeofday")) {
-    uint64_t us = (uint64_t)boot.frames * 16667 + boot.steps / 100;
+    // Bound interpolation to one 60 Hz period even at the 50M step cap.
+    uint64_t us = (uint64_t)boot.frames * 1000000 / 60 + (boot.steps-frameStartSteps)/3001;
     put(a, us / 1000000);
     put(a + 4, us % 1000000);
   } else if (IS("glutDisplayFunc"))
@@ -72,6 +73,13 @@ static int runtime(const char *name) {
              IS("pthread_mutex_destroy") || IS("pthread_mutexattr_init") ||
              IS("pthread_mutexattr_settype") ||
              IS("pthread_mutexattr_destroy")) {
+  } else if (IS("strstr")) {
+    for(U i=0;i<1048576&&!boot.error;i++){
+      U j=0;
+      while(j<65536 && *address(b+j) && *address(a+i+j)==*address(b+j))j++;
+      if(!*address(b+j)){result=a+i;break;}
+      if(!*address(a+i))break;
+    }
   } else if (IS("strcpy") || IS("strlen") || IS("strcmp") || IS("strncmp")) {
     for (U i = 0; i < 1048576 && !boot.error; i++) {
       if (IS("strncmp") && i >= n)

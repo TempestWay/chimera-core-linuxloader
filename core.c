@@ -29,7 +29,7 @@ static struct {
   char path[128];
   U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
       glRet, recvs, reqs, locks, mask, pkt[4];
-  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds;
+  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8];
 } boot;
 
 static B *address(U);
@@ -235,7 +235,7 @@ static void runFrame(void) {
     yielded = 0;
     push(0xffffffc0);
     boot.pc = boot.display;
-    // Keep 0.5.3 movie timing until streaming playback is validated.
+    tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
   for (int i = 0; i < 50000000 && !boot.error && !yielded; i++)
@@ -247,12 +247,17 @@ static void runFrame(void) {
   boot.mask = get(0xa0a1804);
   boot.heapBytes=heap-BASE;
   mixFrame();
+  memcpy(boot.lastRect,&rects[1],32);
   boot.gl = glCalls;
   if (!boot.swaps && boot.error)
     panel();
 }
 // A fresh driver context cannot use the GL names stored in a CPU snapshot.
 // Recreate the game resources in their original order from recorded inputs.
+API void StateLoaded(void){
+  if(gpu && screen && boot.swaps && gpu(477,(uint64_t)&screen,0,0,0,0))
+    restoreColor();
+}
 API void FrameAdvance(uint64_t ticks) {
   if (gpu && screen && !gpu(477, (uint64_t)&screen, 0, 0, 0, 0)) {
     U frame = boot.frames, buttons = keys;

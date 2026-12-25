@@ -1,7 +1,7 @@
 import json, zipfile
 from pathlib import Path
 
-with zipfile.ZipFile("build/linuxloader-056.chimeraCore") as z:
+with zipfile.ZipFile("build/linuxloader-057.chimeraCore") as z:
     assert z.testzip() is None
     assert set(z.namelist()) == {"core.wbx","waterbox.config","file_slots.json","languages/en.json","miniz.txt","default_keybinds.json"}
     cfg=json.loads(z.read("waterbox.config"))
@@ -11,7 +11,7 @@ with zipfile.ZipFile("build/linuxloader-056.chimeraCore") as z:
     assert slots[0]["formats"]==["zip"] and slots[0]["min"] == slots[0]["max"] == 1
     elf=z.read("core.wbx")
     assert elf[:6]==b"\x7fELF\x02\x01" and elf[18:20]==b"\x3e\x00"
-    for export in [b"FrameAdvance",b"SetGpuBridge",b"GetVideoBgra",b"Init"]:
+    for export in [b"FrameAdvance",b"StateLoaded",b"SetGpuBridge",b"GetVideoBgra",b"Init"]:
         assert export+b"\0" in elf
 print("ABC package OK")
 
