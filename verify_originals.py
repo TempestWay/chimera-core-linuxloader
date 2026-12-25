@@ -16,9 +16,9 @@ for project in (manual,route):
         files=json.loads(z.read("project.json"))["files"]
     item,=files
     assert item["name"]==game.name and item["slot"]=="game"
-    play(project,"--frames","120","--dump","Boot="+project.stem+".bin",
-         "--screenshot","119="+project.stem+".tga")
-    stem,frames=project.stem,120
+    play(project,"--frames","116","--dump","Boot="+project.stem+".bin",
+         "--screenshot","115="+project.stem+".tga")
+    stem,frames=project.stem,116
     data=(out/(stem+".bin")).read_bytes()
     header=struct.unpack_from("<11I",data)
     stats=struct.unpack_from("<16I",data,300)
