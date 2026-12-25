@@ -13,7 +13,10 @@ if __name__ == "__main__":
 
     music, voices, stereo = struct.unpack_from("<3I",b,680)
     print("large ADX bytes, voice bytes, stereo frames",music,voices,stereo)
-    if not music or voices<=2000000 or not stereo:
+    # File reads alone also pass when the ADX voice header never decodes.
+    overlap,=struct.unpack_from("<I",b,728)
+    print("frames with two or more audible stereo streams",overlap)
+    if not music or not voices or not stereo or not overlap:
         raise SystemExit("Missing stream activity")
     if struct.unpack_from("<I",b,32)[0]:
         raise SystemExit("Guest stopped before completing the route probe")

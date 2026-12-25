@@ -29,7 +29,7 @@ static struct {
   char path[128];
   U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
       glRet, recvs, reqs, locks, mask, pkt[4];
-  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8];
+  U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8], simultaneousStreams;
 } boot;
 
 static B *address(U);

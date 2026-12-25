@@ -10,6 +10,7 @@ static void mixFrame(void){
  for(U i=0;i<128;i++){
   Voice *v=voices+i;
   if(!v->size||v->mode!=1)continue;
+  int audible=0;
   U stride=v->width*v->channels;
   if(!stride||v->channels>2||v->rate>384000||v->data-BASE>sizeof image-v->size)continue;
   U end=v->loop&&v->last&&v->last<v->end?v->last:v->end;
@@ -38,13 +39,14 @@ static void mixFrame(void){
    const B *src=image+(v->data-BASE)+v->pos;
    for(U c=0;c<v->channels;c++,src+=v->width){
     int x=v->width==2?(int16_t)(src[0]|src[1]<<8):((int)src[0]-128)*256;
-    if(v->channels==2 && x && (gain[c][0]||gain[c][1]))stereo=1;
+    if(v->channels==2 && x && (gain[c][0]||gain[c][1]))audible=1;
     for(int k=0;k<2;k++)mix[2*t+k]+=((int64_t)x*gain[c][k])>>16;
    }
    v->phase+=v->rate;
    v->pos+=stride*(v->phase/48000);
    v->phase%=48000;
   }
+  stereo+=audible;
  }
  U peak=0;
  for(int i=0;i<1600;i++){
@@ -55,6 +57,7 @@ static void mixFrame(void){
   if(magnitude>peak)peak=magnitude;
  }
  if(stereo)boot.stereoFrames++;
+ if(stereo>1)boot.simultaneousStreams++;
  if(peak)boot.audioFrames++;
  if(peak>boot.audioPeak)boot.audioPeak=peak;
 }

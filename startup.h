@@ -542,13 +542,18 @@ static void step(void) {
                           : r[1]) &
             31;
       if (n) {
-        cf = k == 4 ? (x >> (32 - n)) & 1 : (x >> (n - 1)) & 1;
         if (k == 0) {
-          x = (x << n) | (x >> (32 - n));
-          cf = x & 1;
-          writeop(m, a, size, x);
+          // ROL AX,8 swaps the two bytes in ADX header fields. The carry
+          // comes from the wrapped bit even for a full 16-bit turn.
+          U shift=n%size;
+          if(shift)x=(x<<shift)|(x>>(size-shift));
+          cf=x&1;
+          if(n==1)of=((x>>(size-1))&1)^cf;
+          writeop(m,a,size,x);
           break;
-        } else if (k == 4)
+        }
+        cf = k == 4 ? (x >> (32 - n)) & 1 : (x >> (n - 1)) & 1;
+        if (k == 4)
           x <<= n;
         else if (k == 5)
           x >>= n;
