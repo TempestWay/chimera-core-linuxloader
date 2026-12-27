@@ -67,6 +67,63 @@ static int switchTarget(U id){
   loadRects(id);
   return 1;
 }
+// Text and HUD atlases are modified in place. A retained GL context
+// otherwise shows later glyphs after a rewind. Save bounded, tightly
+// packed subimages in guest memory and replay them in insertion order.
+enum { PATCH_COUNT=512, PATCH_BYTES=4<<20 };
+typedef struct { U texture,offset,size,args[8]; } TexturePatch;
+static TexturePatch patches[PATCH_COUNT];
+static B patchBytes[PATCH_BYTES];
+static U patchCursor,patchOffset;
+static U glInt(U key){
+  U value=0;
+  struct { U key; U *dst; } q={key,&value};
+  gpu(190,(uint64_t)&q,0,0,0,0);
+  return value;
+}
+static void forgetTexture(U texture){
+  for(U i=0;i<PATCH_COUNT;i++)
+    if(patches[i].texture==texture)patches[i].texture=0;
+}
+static void rememberPatch(const U *v,const B *pixels){
+  if(v[0]!=0xde1 || v[1] || !v[4] || !v[5] || v[7]!=0x1401)return;
+  U channels=v[6]==0x1908||v[6]==0x80e1?4:v[6]==0x1907||v[6]==0x80e0?3:
+             v[6]==0x1906||v[6]==0x1909||v[6]==0x1903?1:v[6]==0x190a?2:0;
+  U row=channels*v[4],size=row*v[5];
+  if(!size||size>PATCH_BYTES||glInt(0x88ef)||glInt(0xcf2)||glInt(0xcf3)||glInt(0xcf4))return;
+  U texture=glInt(0x8069),align=glInt(0xcf5);
+  if(!texture||!align||align>8)return;
+  U pitch=(row+align-1)&~(align-1);
+  if(patchOffset+size>PATCH_BYTES)patchOffset=0;
+  for(U i=0;i<PATCH_COUNT;i++){
+    TexturePatch *p=patches+i;
+    if(!p->texture)continue;
+    if((p->offset<patchOffset+size && patchOffset<p->offset+p->size) ||
+       (p->texture==texture && p->args[2]==v[2] && p->args[3]==v[3] &&
+        p->args[4]==v[4] && p->args[5]==v[5]))p->texture=0;
+  }
+  TexturePatch *p=patches+patchCursor;
+  patchCursor=(patchCursor+1)%PATCH_COUNT;
+  p->texture=texture;p->offset=patchOffset;p->size=size;
+  memcpy(p->args,v,sizeof p->args);
+  for(U y=0;y<v[5];y++)memcpy(patchBytes+patchOffset+y*row,pixels+y*pitch,row);
+  patchOffset+=size;
+  boot.textureUpdates++;
+}
+static void restorePatches(void){
+  U alignment[]={0xcf5,1};
+  gpu(211,(uint64_t)alignment,0,0,0,0);
+  for(U i=0;i<PATCH_COUNT;i++){
+    TexturePatch *p=patches+(patchCursor+i)%PATCH_COUNT;
+    if(!p->texture||!gpu(485,(uint64_t)&p->texture,0,0,0,0))continue;
+    U bind[]={0xde1,p->texture};
+    gpu(113,(uint64_t)bind,0,0,0,0);
+    struct { U args[8]; B *pixels; } update;
+    memcpy(update.args,p->args,sizeof update.args);
+    update.pixels=patchBytes+p->offset;
+    gpu(232,(uint64_t)&update,0,0,0,0);
+  }
+}
 // Chimera restores guest RAM immediately but the retained GL color buffer
 // still belongs to the frame before the load. Restore color without ticking
 // the game. raw holds the original bottom-up BGRA, including alpha.
@@ -81,6 +138,7 @@ static void restoreColor(void){
     U arg[]={name,name==0xcf5?4:0};
     gpu(211,(uint64_t)arg,0,0,0,0);
   }
+  if(hotd && boot.textureUpdates)restorePatches();
   U tex[]={0xde1,restoreTexture};
   gpu(113,(uint64_t)tex,0,0,0,0);
   struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,VIDEO_W,VIDEO_H,0,0x80e1,0x1401},raw};
@@ -254,6 +312,10 @@ static int graphics(const char *name, U *result) {
                 : sub      ? 232
                            : 227,
                 (uint64_t)&args, 0, 0, 0, 0);
+    if(hotd && !boot.error && args.v[0]==0xde1 && !args.v[1]){
+      if(sub && p)rememberPatch(args.v,args.ptr);
+      else if(!sub && boot.textureUpdates)forgetTexture(glInt(0x8069));
+    }
     glCalls++;
     return 1;
   }
@@ -607,6 +669,8 @@ static int graphics(const char *name, U *result) {
     } args = {a, data};
     if (!boot.error)
       checkedGL(code, (uint64_t)&args, 0, 0, 0, 0);
+    if(hotd && code==160 && boot.textureUpdates)
+      for(U i=0;i<a;i++)forgetTexture(get(b+4*i));
     if (code == 190 && a == 0x8ca6 && get(b) == defaultTarget())
       put(b, 0);
   } else if (!boot.error)

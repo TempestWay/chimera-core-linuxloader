@@ -22,7 +22,7 @@ static int aim[2];
 #define VIDEO_H (hotd?768u:480u)
 static U pixels[1280 * 768], keys;
 static int yielded, testEnded;
-static U frameStartSteps;
+static U frameStartSteps, framePolls, polling;
 static U raw[1280 * 768];
 static short audioOut[1600];
 static struct {
@@ -35,6 +35,7 @@ static struct {
       glRet, recvs, reqs, locks, mask, pkt[4];
   U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8], simultaneousStreams;
   U missed,logCount;char missing[48][96],log[48][96];
+  U tsc, timers, voiceReads, voiceStart, voiceEnd, playCount[3], mono[3], textureUpdates;
 } boot;
 
 static B *address(U);
@@ -252,6 +253,7 @@ API int Init(void) {
 static void runFrame(void) {
   if(testEnded)return;
   frameStartSteps=boot.steps;
+  framePolls=polling=0;
   boot.frames++;
   if ((keys & 2) && !(boot.buttons & 2))
     coins++;
@@ -268,7 +270,7 @@ static void runFrame(void) {
     tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
-  for (int i = 0; i < 50000000 && !boot.error && !yielded && !testEnded; i++)
+  for (int i = 0; i < 50000000 && !boot.error && !yielded && !testEnded && !polling; i++)
     step();
   if(testEnded){
     memset(audioOut,0,sizeof audioOut);

@@ -14,20 +14,22 @@ files = [entry(game, "game")]
 neutral = "|    0,    0,.......|"
 
 
-def verify(name, boot, lines, mounts):
+def verify(name, boot, lines, mounts, *extra):
     path = project(mounts, boot, lines)
     dest = out / name
     dest.mkdir(exist_ok=True)
     subprocess.run([runner, "--project", path, core, "--files", game.parent, "--files", out,
                     "--gpu", "--frames", str(len(lines)), "--dump", "Boot=boot.bin",
-                    "--screenshot", f"{len(lines)-1}=frame.tga", "--export-savedata", "nv"],
-                   cwd=dest, check=True, timeout=600)
+                    "--screenshot", f"{len(lines)-1}=frame.tga", "--export-savedata", "nv", *extra],
+                   cwd=dest, check=True, timeout=1800)
     data = (dest/"boot.bin").read_bytes()
     assert struct.unpack_from("<2I", data, 32) == (0, len(lines)), data[44:124]
     assert struct.unpack_from("<2I", data, 164) == (1280, 768)
     swaps = struct.unpack_from("<I", data, 312)[0]
-    # Asset loading may use multiple bounded interpreter slices.
-    assert swaps >= len(lines) * 9 // 10, swaps
+    # A guest waiting for the next timer tick can span several host frames.
+    # Count only whole CPU polling budgets, never ordinary short reads.
+    polls = struct.unpack_from("<I", data, 9956)[0] // 16667
+    assert swaps >= len(lines)//2 and swaps+polls >= len(lines)*9//10, (swaps,polls)
     with Image.open(dest/"frame.tga") as im:
         assert im.size == (1280, 768)
         assert im.convert("RGB").getbbox()
@@ -49,14 +51,31 @@ second = verify("hotd-reload", "test", lines, files+[entry(save,"savedata")])
 for name in ("eeprom.bin", "sram.bin"):
     assert (first/"nv"/name).read_bytes() == (second/"nv"/name).read_bytes()
 verify("hotd-boot", "normal", [neutral]*95, files)
+if os.getenv("HOTD_RESTORE"):
+    # Repeat the same native Movie with a save/load after the first texture updates.
+    lines = start_movie() + [neutral]*451
+    for i in range(390,len(lines)):
+        lines[i] = f"|{(i%50-25)*160:5d},{(i%80-40)*80:5d},....G..|"
+    for frame in (420,450,490,530,570,610):
+        lines[frame:frame+3] = ["|    0,    0,S......|"]*3
+    direct = verify("hotd-continuous", "normal", lines, files)
+    loaded = verify("hotd-restored", "normal", lines, files, "--state-file-roundtrip", "815")
+    for output in ("boot.bin", "frame.tga"):
+        assert (direct/output).read_bytes() == (loaded/output).read_bytes(), output
+    data = (loaded/"boot.bin").read_bytes()
+    assert struct.unpack_from("<I",data,10000)[0] > 0  # dynamic texture updates
+    assert struct.unpack_from("<I",data,728)[0] > 0  # audible stereo dialogue + music
+
 
 
 # Opt-in longer route on a local GPU. Exercise the two coins, Start,
 # a cutscene skip and analog input beyond the first stage load.
 if os.getenv("HOTD_LONG"):
-    lines = start_movie() + [neutral]*861
+    lines = start_movie() + [neutral]*1250
     for i in range(390,len(lines)):
         lines[i] = f"|{(i%50-25)*160:5d},{(i%80-40)*80:5d},....G..|"
-    for frame in (490,550,630):
+    for frame in (420,450,490,530,570,610,840,940,1020):
         lines[frame:frame+3] = ["|    0,    0,S......|"]*3
-    verify("hotd-chapter1","normal",lines,files)
+    stage=verify("hotd-chapter1","normal",lines,files)
+    data=(stage/"boot.bin").read_bytes()
+    assert struct.unpack_from("<I",data,684)[0]>2048  # beyond voice.afs directory

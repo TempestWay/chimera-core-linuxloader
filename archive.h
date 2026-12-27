@@ -94,21 +94,32 @@ static int decodeEntry(long fd,const Entry *e,B *dst) {
   for(U i=0;i<e->size;i++)crc=tableCRC[(crc^dst[i])&255]^(crc>>8);
   return ~crc==e->crc;
 }
-static KEEP U cachedEntry;
+// Keep the audio banks and a movie together when they fit. Alternating
+// reads must not reinflate the entire archive member for every packet.
+static KEEP U cachedEntry[3];
 static int readEntry(U id,U offset,B *dst,U bytes){
   if(!id || id>entryCount)return 0;
   const Entry *e=entries+id-1;
   if(offset>e->size || bytes>e->size-offset)return 0;
-  if(id!=cachedEntry){
+  U slot=0,base=0;
+  if(hotd){
+    if(same(e->path,"fs/bgm/bgm.afs") && e->size<=92u<<20){slot=1;base=52u<<20;}
+    if(same(e->path,"fs/bgm/voice.afs") && e->size<=12u<<20){slot=2;base=40u<<20;}
+  }
+  if(id!=cachedEntry[slot]){
     long fd=__syscall2(2,(long)"rom",0);
     if(fd<0)return 0;
     int full=offset==0 && bytes==e->size;
-    if(!full)cachedEntry=0;
-    int ok=decodeEntry(fd,e,full?dst:unpacked);
+    if(!full){
+      const U offsets[]={0,52u<<20,40u<<20};
+      for(U i=0;i<3;i++)if(cachedEntry[i] && offsets[i]<base+e->size &&
+           base<offsets[i]+entries[cachedEntry[i]-1].size)cachedEntry[i]=0;
+    }
+    int ok=decodeEntry(fd,e,full?dst:unpacked+base);
     __syscall1(3,fd);
     if(!ok || full)return ok;
-    cachedEntry=id;
+    cachedEntry[slot]=id;
   }
-  memcpy(dst,unpacked+offset,bytes);
+  memcpy(dst,unpacked+base+offset,bytes);
   return 1;
 }

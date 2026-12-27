@@ -12,7 +12,7 @@ Não ofereço suporte nem me responsabilizo pelo uso do código.
 
 ## The House of the Dead 4
 
-No Chimera, selecione **Games → LinuxLoader 0.6.0 → The House of the Dead 4** e abra o ZIP original sem extrair. O core usa 1280 × 768.
+No Chimera, selecione **Games → LinuxLoader 0.6.1 → The House of the Dead 4** e abra o ZIP original sem extrair. O core usa 1280 × 768.
 
 Para o jogador 1, mova o mouse para mirar. O botão esquerdo dispara, o direito recarrega e o do meio ou a tecla G lança uma granada. Use 5 para inserir uma ficha e 1 para iniciar ou pular cenas.
 

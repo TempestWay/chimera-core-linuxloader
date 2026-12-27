@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 out = Path(__file__).resolve().parent / "build"
-core = out / "linuxloader-060.chimeraCore"
+core = out / "linuxloader-061.chimeraCore"
 
 
 def entry(path, slot):

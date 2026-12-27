@@ -75,8 +75,8 @@ run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static"
     "-o",out/"core.wbx",out/"core.o")
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
-cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax"},
-    version="0.6.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1080,4,4,8,32],
+cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax (1.0 Rev. A)"},
+    version="0.6.1",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1096,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=1280,height=768,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
@@ -87,10 +87,12 @@ gunButtons="Start Coin Service Test Trigger Reload Grenade".split()
 gunAxes=[dict(name="P1 Aim "+a,min=-10000,max=10000,neutral=0,header=a) for a in "XY"]
 gun=dict(name="Lightgun",buttons=["P1 "+b for b in gunButtons],axes=gunAxes,
          mnemonics=dict(zip(gunButtons,"SCVTGRN")))
-cfg["systemNames"]["HOTD4"]="The House of the Dead 4"
+cfg["systemNames"]["HOTD4"]="The House of the Dead 4 (2.0 Rev A)"
 cfg["machineSetting"]="game"
 cfg["machines"]=[dict(id="ABCLIMAX",when=["ABCLIMAX"],input=cfg["input"],virtualWidth=640,virtualHeight=480),
                  dict(id="HOTD4",when=["HOTD4"],input=gun,virtualWidth=1280,virtualHeight=768)]
+for machine in cfg["machines"]:
+    machine["label"]=cfg["systemNames"][machine["id"]]
 cfg["settings"].insert(0,dict(name="game",type="enum",options=["ABCLIMAX","HOTD4"],default="ABCLIMAX"))
 class Package(zipfile.ZipFile):
     def writestr(self, name, data):
@@ -98,7 +100,7 @@ class Package(zipfile.ZipFile):
         super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     def write(self, path, name):
         self.writestr(name,path.read_bytes())
-with Package(out/"linuxloader-060.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+with Package(out/"linuxloader-061.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(out/"core.wbx","core.wbx")
     z.write(miniz/"LICENSE","miniz.txt")
     z.writestr("waterbox.config",json.dumps(cfg))

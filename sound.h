@@ -39,6 +39,7 @@ static void mixFrame(void){
    const B *src=image+(v->data-BASE)+v->pos;
    for(U c=0;c<v->channels;c++,src+=v->width){
     int x=v->width==2?(int16_t)(src[0]|src[1]<<8):((int)src[0]-128)*256;
+    if(v->channels==1 && x){boot.mono[0]++;if(gain[c][0]||gain[c][1])boot.mono[1]++;if(v->rate==44100)boot.mono[2]++;}
     if(v->channels==2 && x && (gain[c][0]||gain[c][1]))audible=1;
     for(int k=0;k<2;k++)mix[2*t+k]+=((int64_t)x*gain[c][k])>>16;
    }
@@ -82,7 +83,7 @@ static int sound(const char *name,U *result) {
  }
  if(!a||a>128||!voices[a-1].size)return 0;
  Voice *v=voices+a-1;
- if(same(name,"SEGAAPI_Play")){v->mode=1;}
+ if(same(name,"SEGAAPI_Play")){if(v->channels<3)boot.playCount[v->channels]++;v->mode=1;}
  else if(same(name,"SEGAAPI_SetChannelVolume")&&b<2)v->volume[b]=boot.args[2];
  else if(same(name,"SEGAAPI_SetSendRouting")&&b<2&&boot.args[2]<8)v->dest[b][boot.args[2]]=boot.args[3];
  else if(same(name,"SEGAAPI_SetSendLevel")&&b<2&&boot.args[2]<8){

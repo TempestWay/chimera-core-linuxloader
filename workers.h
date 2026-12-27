@@ -55,8 +55,35 @@ static void resumeWorker(U id){
   tasks[id].wake=0;
   switchTo(id);
 }
+// HOTD4 has two periodic streaming threads. Drain the ready set once
+// per frame so the first sleeper cannot starve its sibling indefinitely.
+static U readyWorkers;
+static void dispatchReady(void){
+  for(U id=1;id<=created;id++){
+    if(!(readyWorkers & (1u<<id)))continue;
+    readyWorkers &= ~(1u<<id);
+    if(tasks[id].wake && tasks[id].wake<=boot.frames){
+      resumeWorker(id);
+      boot.wakeups++;
+      return;
+    }
+  }
+}
+static void yieldWorker(void){
+  switchTo(tasks[current].parent);
+  if(hotd && !current && readyWorkers)dispatchReady();
+}
 static void tickWorkers(void){
   if(current)return;
+  if(hotd){
+    readyWorkers=0;
+    for(U id=1;id<=created;id++)
+      if(tasks[id].wake && tasks[id].wake<=boot.frames)readyWorkers|=1u<<id;
+    ip=boot.pc;
+    dispatchReady();
+    boot.pc=ip;
+    return;
+  }
   for(U id=1;id<=created;id++){
     if(tasks[id].wake && tasks[id].wake<=boot.frames){
       ip=boot.pc;

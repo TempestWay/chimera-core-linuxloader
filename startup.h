@@ -211,7 +211,7 @@ static void step(void) {
     return;
   }
   if (ip == 0xffffffd0 && current) {
-    switchTo(tasks[current].parent);
+    yieldWorker();
     boot.pc = ip;
     return;
   }

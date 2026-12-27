@@ -1,15 +1,19 @@
 import json, zipfile
 from pathlib import Path
 
-with zipfile.ZipFile("build/linuxloader-060.chimeraCore") as z:
+with zipfile.ZipFile("build/linuxloader-061.chimeraCore") as z:
     assert z.testzip() is None
     assert set(z.namelist()) == {"windows/kit/SaveData.qml","core.wbx","waterbox.config","file_slots.json","languages/en.json","miniz.txt","default_keybinds.json"}
     cfg=json.loads(z.read("waterbox.config"))
-    assert cfg["kind"]=="game" and cfg["systemNames"][cfg["systemId"]]=="After Burner Climax"
+    assert cfg["kind"]=="game" and cfg["systemNames"][cfg["systemId"]]=="After Burner Climax (1.0 Rev. A)"
     assert cfg["machineSetting"]=="game"
     machines={m["id"]:m for m in cfg["machines"]}
     assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","HOTD4"}
     assert machines["ABCLIMAX"]["input"]["name"]=="Flight"
+    assert [m["label"] for m in cfg["machines"]]==[
+        "After Burner Climax (1.0 Rev. A)", "The House of the Dead 4 (2.0 Rev A)"]
+    assert cfg["video"]["vsyncNumerator"]==60 and cfg["video"]["vsyncDenominator"]==1
+    assert cfg["audio"]["samplesPerFrame"]*60==cfg["audio"]["rate"]
     gun=machines["HOTD4"]["input"]
     assert (cfg["video"]["width"],cfg["video"]["height"])==(1280,768)
     assert (machines["ABCLIMAX"]["virtualWidth"],machines["ABCLIMAX"]["virtualHeight"])==(640,480)

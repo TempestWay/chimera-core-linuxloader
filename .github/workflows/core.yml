@@ -59,6 +59,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: linuxloader-${{ github.sha }}
-          path: build/linuxloader-060.chimeraCore
+          path: build/linuxloader-061.chimeraCore
           if-no-files-found: error
           retention-days: 7

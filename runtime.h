@@ -32,9 +32,10 @@ static int runtime(const char *name) {
     r[0] = 0;
     ip = pop();
     tasks[current].wake=boot.frames+1+(U)((uint64_t)a*60/1000000);
-    switchTo(tasks[current].parent);
+    yieldWorker();
     return 1;
   } else if (IS("gettimeofday")) {
+    boot.timers++;
     // Bound interpolation to one 60 Hz period even at the 50M step cap.
     uint64_t us = (uint64_t)boot.frames * 1000000 / 60 + (boot.steps-frameStartSteps)/3001;
     put(a, us / 1000000);
@@ -218,7 +219,7 @@ static int runtime(const char *name) {
     tasks[current].wait = a;
     r[0] = 0;
     ip = pop();
-    switchTo(tasks[current].parent);
+    yieldWorker();
     return 1;
   } else if(hotd && IS("pthread_cond_wait")){
     // A cooperatively dispatched worker can finish before main starts waiting.

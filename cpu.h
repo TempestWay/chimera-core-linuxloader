@@ -185,8 +185,26 @@ static void extended(void) {
     return;
   }
   if (code == 0x31) {
-    r[0] = boot.steps * 30;
-    r[2] = 0;
+    boot.tsc++;
+    if(hotd){
+      // IzTimerInitialize uses a 2,992,610,000 Hz counter. Keep the
+      // fractional ticks across frames and bound sub-frame interpolation.
+      uint64_t hz=2992610000ull;
+      // A tight polling loop can otherwise spend millions of instructions
+      // waiting for vblank. Give repeated reads a 1 us minimum interval
+      // while keeping the counter inside this frame's time budget.
+      U elapsed=boot.steps-frameStartSteps;
+      if(framePolls<49997000)framePolls+=3000;
+      else polling=1;
+      if(elapsed<framePolls)elapsed=framePolls;
+      uint64_t ticks=(uint64_t)boot.frames*hz/60+
+                     (uint64_t)elapsed*hz/3000000000ull;
+      r[0]=(U)ticks;
+      r[2]=(U)(ticks>>32);
+    }else{
+      r[0]=boot.steps*30;
+      r[2]=0;
+    }
     return;
   }
   U m = byte(), a = m < 192 ? ea(m) : 0, k = (m >> 3) & 7;
