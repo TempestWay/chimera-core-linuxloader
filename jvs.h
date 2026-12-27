@@ -89,7 +89,10 @@ static int jvs(U p) {
         return 0;
       for (U j = 0; j < count; j++) {
         U v = 128;
-        if (j < 3) {
+        if(hotd){
+          if(j<2)v=((aim[j]+10000)*255+10000)/20000;
+          if(j==4 && (keys&32))v=255;
+        }else if (j < 3) {
           U pair = keys >> (7 + 2 * j) & 3;
           if (pair == 1)
             v = j == 2 ? 255 : 0;

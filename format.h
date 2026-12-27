@@ -19,6 +19,8 @@ static U format(U dst, U cap, U fmt, U args) {
       OUT(c);
       continue;
     }
+    int space=c==' ';
+    if(space)c=*address(fmt+(++i));
     U pad = c == '0' ? '0' : ' ', width = 0;
     while (c >= '0' && c <= '9') {
       width = 10 * width + c - '0';
@@ -91,7 +93,7 @@ static U format(U dst, U cap, U fmt, U args) {
       if ((c == 'i' || c == 'd') && (int32_t)v < 0) {
         OUT('-');
         v = 0 - v;
-      }
+      }else if(space && (c=='d'||c=='i')){OUT(' ');}
       do {
         buf[n++] =
             (c == 'X' ? "0123456789ABCDEF" : "0123456789abcdef")[v % radix];

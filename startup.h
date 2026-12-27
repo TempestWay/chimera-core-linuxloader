@@ -38,12 +38,33 @@ static U imm(void) {
 }
 static U disp(void) { return (U)(int8_t)byte(); }
 #include "cpu.h"
+#include "sse2.h"
 #include "heap.h"
 #include "gl.h"
 #include "math32.h"
 #include "runtime.h"
+static U idFlag;
+static struct {U base,count,stride,ctor,allocation,release;} vecStack[16];
+static U vecDepth;
+static void nextCtor(void){
+  U i=vecDepth-1;
+  if(!vecStack[i].count){
+    releaseBlock(vecStack[i].release);
+    if(vecStack[i].allocation)r[0]=vecStack[i].allocation;
+    vecDepth--;
+    ip=pop();
+    return;
+  }
+  push(vecStack[i].base);
+  push(0xffffffa8);
+  vecStack[i].base+=vecStack[i].stride;
+  vecStack[i].count--;
+  ip=vecStack[i].ctor;
+}
 static void imported(U slot) {
-  if (!resolve(slot)) {
+  if(slot-PROC_BASE<glCount){
+    memcpy(boot.symbol,glNames[slot-PROC_BASE],sizeof boot.symbol);
+  }else if (!resolve(slot)) {
     boot.error = 3;
     return;
   }
@@ -55,6 +76,39 @@ static void imported(U slot) {
     boot.init = get(sp + 16);
     push(0xfffffff0);
     ip = boot.init;
+  } else if (same(boot.symbol,"__cxa_vec_ctor")||same(boot.symbol,"__cxa_vec_new")||
+             same(boot.symbol,"__cxa_vec_dtor")||same(boot.symbol,"__cxa_vec_delete")){
+    if(vecDepth==16){boot.error=4;return;}
+    U i=vecDepth++;
+    vecStack[i].base=boot.args[0];
+    vecStack[i].count=boot.args[3]?boot.args[1]:0;
+    vecStack[i].stride=boot.args[2];
+    vecStack[i].ctor=boot.args[3];
+    vecStack[i].allocation=vecStack[i].release=0;
+    if(same(boot.symbol,"__cxa_vec_delete")||same(boot.symbol,"__cxa_vec_dtor")){
+      U ptr=boot.args[0],n=boot.args[1],stride=boot.args[2];
+      if(same(boot.symbol,"__cxa_vec_delete")){
+        if(!ptr){vecDepth--;ip=pop();return;}
+        vecStack[i].release=ptr-stride;
+        stride=boot.args[1];
+        n=boot.args[2]>=4?get(ptr-4):0;
+      }
+      if((uint64_t)n*stride>sizeof image){boot.error=1;return;}
+      vecStack[i].base=ptr+(n?n-1:0)*stride;
+      vecStack[i].stride=0u-stride;
+      vecStack[i].count=boot.args[3]?n:0;
+    }else if(same(boot.symbol,"__cxa_vec_new")){
+      U count=boot.args[0],stride=boot.args[1],pad=boot.args[2];
+      uint64_t len=(uint64_t)count*stride+pad;
+      if(len>sizeof image || (pad && pad<4)){boot.error=1;return;}
+      U ptr=allocateBlock(len);
+      if(!ptr){boot.error=1;return;}
+      if(pad)put(ptr+pad-4,count);
+      vecStack[i].base=vecStack[i].allocation=ptr+pad;
+      vecStack[i].count=boot.args[3]?count:0;
+      vecStack[i].stride=stride;
+    }
+    nextCtor();
   } else if (same(boot.symbol, "_ZNSt8ios_base4InitC1Ev")) {
     // No host iostreams are attached to the guest.
     ip = pop();
@@ -102,7 +156,7 @@ static void imported(U slot) {
   } else if (same(boot.symbol, "__cxa_atexit")) {
     r[0] = 0;
     ip = pop(); // No teardown in the boot probe.
-  } else if (testBoot && same(boot.symbol,"SEGAAPI_Exit")) {
+  } else if (testBoot && (same(boot.symbol,"SEGAAPI_Exit") || (hotd && same(boot.symbol,"glutLeaveGameMode")))) {
     // The cabinet would reboot. Keep the board available for export.
     testEnded=1;
   } else if (!runtime(boot.symbol))
@@ -110,6 +164,8 @@ static void imported(U slot) {
 }
 static void step(void) {
   ip = boot.pc;
+  if(ip-PROC_BASE<glCount){imported(ip);boot.pc=ip;return;}
+  if(ip==0xffffffa8){if(!vecDepth){boot.error=1;return;}sp+=4;nextCtor();boot.pc=ip;return;}
   if (ip == 0xffffffac) {
     sortNext(1);
     boot.pc = ip;
@@ -152,10 +208,12 @@ static void step(void) {
     boot.stage = ip;
   if (ip == 0x815375a || ip == 0x815377e || ip == 0x8153854)
     boot.menu++;
-  // Device ABI of LinuxLoader for this one verified ELF.
-  if (ip == ABC_amDongleInit || ip == ABC_amDongleUpdate ||
-      ip == ABC_amDongleIsAvailable) {
-    r[0] = ip == ABC_amDongleIsAvailable;
+  // Test mode on HOTD4 is a different ELF with its own device calls.
+  U init=hotd?HOTD4_amDongleInit:ABC_amDongleInit;
+  U update=hotd?HOTD4_amDongleUpdate:ABC_amDongleUpdate;
+  U available=hotd?HOTD4_amDongleIsAvailable:ABC_amDongleIsAvailable;
+  if(!(hotd && testBoot) && (ip==init || ip==update || ip==available)){
+    r[0]=ip==available;
     boot.pc = pop();
     return;
   }
@@ -218,6 +276,13 @@ static void step(void) {
       ip += d;
       break;
     }
+    case 0x9c:push(0x202|cf|(pf<<2)|(zf<<6)|(sf<<7)|(of<<11)|idFlag);break;
+    case 0x9d:{
+      U v=pop();
+      cf=v&1;pf=v>>2&1;zf=v>>6&1;sf=v>>7&1;of=v>>11&1;idFlag=v&0x200000;
+      break;
+    }
+    case 0x9b:break; // WAIT, no asynchronous x87 exceptions
     case 0x9e:cf=r[0]>>8&1;pf=r[0]>>10&1;zf=r[0]>>14&1;sf=r[0]>>15&1;break;
     case 0x90:
       break;
@@ -279,7 +344,16 @@ static void step(void) {
       if (m >= 192) {
         U j = (top + m) & 7;
         double v = fp[j];
-        if (m == 0xf3) {
+        if(m==0xf8 || m==0xf5){
+          double y=fp[(top+1)&7],x=fp[top];
+          double q=roundX87(x/y,m==0xf8?0xc00:0);
+          fp[top]=x-q*y;
+          U low=__builtin_fabs(q)<0x1p52?((U)(int64_t)q&7):0;
+          sw=(sw&~0x4700)|((low&1)<<9)|((low&2)<<13)|((low&4)<<6);
+        }else if(m==0xfe || m==0xff){
+          fp[top]=sine(fp[top]+(m==0xff?1.5707963267948966:0));
+          sw&=~0x400;
+        }else if (m == 0xf3) {
           U n = (top + 1) & 7;
           fp[n] = angle(fp[n], fp[top]);
           top = n;
@@ -324,6 +398,7 @@ static void step(void) {
     case 0xfc:
       break;
     case 0x66: {
+    vectorMove:
       if (byte() != 15) {
         boot.error = 2;
         break;
@@ -352,6 +427,7 @@ static void step(void) {
         writeop(192 + k, 0, 16, op2 == 0xb6 ? v : (U)(int8_t)v);
         break;
       }
+      if(sse2Op(op2,m,a))break;
       if (op2 == 0x6e) {
         scalar[k] = readop(m, a, 32);
         for (int i = 0; i < 3; i++)
@@ -389,6 +465,8 @@ static void step(void) {
     case 0xf2:
     case 0xf3: {
       U rep = *address(ip);
+      if(op==0xf3 && rep==15 && (*address(ip+1)==0x6f || *address(ip+1)==0x7f))
+        goto vectorMove;
       if (rep == 0xa6 || rep == 0xae || rep == 0xa4 || rep == 0xaa) {
         ip++;
         while (r[1] && !boot.error) {
@@ -424,12 +502,48 @@ static void step(void) {
       }
       U code = byte(), m = byte(), k = (m >> 3) & 7;
       U a = m < 192 ? ea(m) : 0, j = m & 7, v = m < 192 ? get(a) : scalar[j];
+      if(op==0xf2 && (code==0x7c||code==0x7d)){
+        Vec x=xmm(k),y=xmm(j),dst;
+        if(m<192)for(U i=0;i<4;i++)y.u[i]=get(a+4*i);
+        for(U i=0;i<4;i++){
+          float *src=i<2?x.f:y.f;
+          U l=2*(i&1);
+          dst.f[i]=code==0x7c?src[l]+src[l+1]:src[l]-src[l+1];
+        }
+        setXmm(k,dst);break;
+      }
+      if(code==0x70){
+        Vec src=xmm(j);
+        if(m<192)for(U i=0;i<4;i++)src.u[i]=get(a+i*4);
+        U mask=byte(),base=op==0xf3?4:0;
+        Vec dst=src;
+        for(U i=0;i<4;i++)dst.w[base+i]=src.w[base+((mask>>(i*2))&3)];
+        setXmm(k,dst);
+        break;
+      }
+      if(op==0xf3 && code==0x7e){
+        scalar[k]=v;lanes[k][0]=m<192?get(a+4):lanes[j][0];
+        lanes[k][1]=lanes[k][2]=0;
+        break;
+      }
+      if(op==0xf2 && code==0xf0 && m<192){
+        scalar[k]=v;
+        for(U l=0;l<3;l++)lanes[k][l]=get(a+4+4*l);
+        break;
+      }
       if (op == 0xf2 || code == 0x5a) {
         union D {
           double d;
           U u[2];
         } dx = {.u = {scalar[k], lanes[k][0]}},
           dy = {.u = {v, m < 192 ? get(a + 4) : lanes[j][0]}};
+        if(code==0xc2){
+          double x=dx.d,y=dy.d;
+          U un=x!=x||y!=y;
+          U tests[]={x==y,x<y,x<=y,un,x!=y,!(x<y),!(x<=y),!un};
+          scalar[k]=lanes[k][0]=0u-tests[byte()&7];
+          break;
+        }
         if (code == 0x5a && op == 0xf2) {
           scalar[k] = bits((float)dy.d);
           break;
@@ -447,17 +561,22 @@ static void step(void) {
             lanes[j][0] = dx.u[1];
           }
           break;
-        } else if (code == 0x59)
+        } else if(code==0x51)dx.d=__builtin_sqrt(dy.d);
+        else if (code == 0x59)
           dx.d *= dy.d;
         else if (code == 0x58)
           dx.d += dy.d;
+        else if(code==0x5d)dx.d=dx.d<dy.d?dx.d:dy.d;
+        else if(code==0x5f)dx.d=dx.d>dy.d?dx.d:dy.d;
         else if (code == 0x5c)
           dx.d -= dy.d;
         else if (code == 0x5e)
           dx.d /= dy.d;
         else if (code == 0x2a)
           dx.d = (int32_t)readop(m, a, 32);
-        else if (code == 0x2c) {
+        else if(code==0x2d){
+          r[k]=(int32_t)roundX87(dy.d,mxcsr>>3);break;
+        }else if (code == 0x2c) {
           r[k] = (int32_t)dy.d;
           break;
         } else
@@ -480,6 +599,9 @@ static void step(void) {
       case 0x2a:
         scalar[k] = bits((float)(int32_t)readop(m, a, 32));
         break;
+      case 0x2d:
+        r[k]=(int32_t)roundX87(y,mxcsr>>3);
+        break;
       case 0x2c:
         r[k] = (int32_t)y;
         break;
@@ -490,6 +612,8 @@ static void step(void) {
         scalar[k] = 0u - test[pred];
         break;
       }
+      case 0x52:scalar[k]=bits(1.0f/__builtin_sqrtf(y));break;
+      case 0x53:scalar[k]=bits(1.0f/y);break;
       case 0x51:
         scalar[k] = bits(__builtin_sqrtf(y));
         break;
@@ -517,7 +641,13 @@ static void step(void) {
       break;
     }
     case 0x0f:
-      extended();
+      if(*address(ip)==0xa2){
+        ip++;
+        U leaf=r[0];
+        r[0]=r[1]=r[2]=r[3]=0;
+        if(!leaf){r[0]=1;r[3]=0x756e6547;r[2]=0x49656e69;r[1]=0x6c65746e;}
+        if(leaf==1){r[0]=0xf43;r[1]=1;r[2]=0xbfebfbff;}
+      }else extended();
       break;
     case 0xe9: {
       U offset = imm();
@@ -571,7 +701,7 @@ static void step(void) {
     case 0xff: {
       U m = byte(), k = m >> 3 & 7, a = m < 192 ? ea(m) : 0,
         x = readop(m, a, 32);
-      if (m == 0x25 && boot.pc >= 0x804d75c && boot.pc < 0x804f07c)
+      if (m == 0x25 && a>=get(dynamic[23]) && (a-get(dynamic[23]))/4<boot.imports)
         imported(a);
       else if (k == 2 || k == 4) {
         if (k == 2)
@@ -781,6 +911,7 @@ static void step(void) {
     default:
       boot.error = 2;
     }
+  if(!ip && !boot.error){boot.error=1;boot.fault=get(sp);}
   if (!boot.error)
     boot.pc = ip;
 }

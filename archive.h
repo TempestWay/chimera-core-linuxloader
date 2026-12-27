@@ -5,8 +5,8 @@ void *memcpy(void *d,const void *s,size_t size) {
   return d;
 }
 #include "build/inflate.inc"
-enum { MAX_ENTRIES=16384, MAX_ENTRY=128<<20 };
-typedef struct { char path[96]; U off,packed,size,crc,method; } Entry;
+enum { MAX_ENTRIES=16384, MAX_ENTRY=144<<20 };
+typedef struct { char path[128]; U off,packed,size,crc,method; } Entry;
 static KEEP Entry entries[MAX_ENTRIES];
 static KEEP U entryCount, directoryStart, tableCRC[256];
 static KEEP B zipDirectory[2<<20], compressedChunk[65536], unpacked[MAX_ENTRY];
@@ -17,7 +17,7 @@ static int readAt(long fd,U pos,void *dst,U size) {
 }
 static int scanZip(long fd) {
   long len=__syscall3(8,fd,0,2);
-  if(len<22 || len>0x7fffffff) return 0;
+  if(len<22 || len>0xffffffffL) return 0;
   U tail=len>65557 ? 65557 : len;
   if(!readAt(fd,len-tail,zipDirectory,tail))return 0;
   int i=tail-22;

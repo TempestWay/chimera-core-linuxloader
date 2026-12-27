@@ -2,20 +2,20 @@
 from originals import *
 import subprocess, zipfile
 runner = Path(os.getenv("CHIMERA_RUN",r"H:\EMULADORES\chimera Nightly 2026-12-12 (414da0c9)\bin\chimera-run.exe"))
-core = out / "linuxloader-059.chimeraCore"
+core = out / "linuxloader-060.chimeraCore"
 digest = hashlib.sha256(core.read_bytes()).hexdigest()[:8]
 
 def project(mode, inputs, files, boot="normal"):
     if boot not in ("normal","test"): raise ValueError("Invalid boot setting")
     if boot=="test": mode+="-Test"
     assets=hashlib.sha256(json.dumps(files,sort_keys=True).encode()).hexdigest()[:6]
-    path=out/f"ABC-{mode}-ZIP-059-{digest}-{assets}.chimeraProject"
+    path=out/f"ABC-{mode}-ZIP-060-{digest}-{assets}.chimeraProject"
     if not path.exists():
         with zipfile.ZipFile(core) as package:
             config=json.loads(package.read("waterbox.config"))
         manifest=dict(id=os.urandom(8).hex(),title="After Burner Climax",
             core=dict(name=config["coreName"],version=config["version"],sha1=hashlib.sha1(core.read_bytes()).hexdigest().upper()),
-            rerecords=0, files=files,settings={"boot":boot,"renderer":"opengl-hw"},firmware=[],coreCache=[],
+            rerecords=0, files=files,settings={"game":"ABCLIMAX","boot":boot,"renderer":"opengl-hw"},firmware=[],coreCache=[],
             inputs={"columns":[]},markers=[],branches=[])
         with zipfile.ZipFile(path,"x",zipfile.ZIP_DEFLATED) as z:
             z.writestr("project.json",json.dumps(manifest))

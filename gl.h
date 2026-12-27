@@ -35,8 +35,8 @@ static RectState rects[3];
 static U restoreFB,restoreTexture;
 static int makeScreen(void){
   drawable=1;
-  rects[1]=(RectState){{0,0,640,480},{0,0,640,480},0};
-  if(!makeTarget(&screen,640,480))return 0;
+  rects[1]=(RectState){{0,0,VIDEO_W,VIDEO_H},{0,0,VIDEO_W,VIDEO_H},0};
+  if(!makeTarget(&screen,VIDEO_W,VIDEO_H))return 0;
   struct {U n;U *out;} gen={1,&restoreFB};
   gpu(182,(uint64_t)&gen,0,0,0,0);
   gen.out=&restoreTexture;
@@ -57,7 +57,7 @@ static int switchTarget(U id){
   if(id>2 || !gpu)return 0;
   if(id==2 && !offscreen && !makeTarget(&offscreen,offWidth,offHeight))return 0;
   if(!rects[id].viewport[2]){
-    U w=id==2?offWidth:640,h=id==2?offHeight:480;
+    U w=id==2?offWidth:VIDEO_W,h=id==2?offHeight:VIDEO_H;
     rects[id]=(RectState){{0,0,w,h},{0,0,w,h},0};
   }
   drawable=id;
@@ -83,14 +83,14 @@ static void restoreColor(void){
   }
   U tex[]={0xde1,restoreTexture};
   gpu(113,(uint64_t)tex,0,0,0,0);
-  struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,640,480,0,0x80e1,0x1401},raw};
+  struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,VIDEO_W,VIDEO_H,0,0x80e1,0x1401},raw};
   gpu(227,(uint64_t)&upload,0,0,0,0);
   U rb[]={0x8ca8,restoreFB},db[]={0x8ca9,screen};
   gpu(109,(uint64_t)rb,0,0,0,0);
   gpu(109,(uint64_t)db,0,0,0,0);
   U attach[]={0x8ca8,0x8ce0,0xde1,restoreTexture,0};
   gpu(178,(uint64_t)attach,0,0,0,0);
-  U blit[]={0,0,640,480,0,0,640,480,0x4000,0x2600};
+  U blit[]={0,0,VIDEO_W,VIDEO_H,0,0,VIDEO_W,VIDEO_H,0x4000,0x2600};
   gpu(120,(uint64_t)blit,0,0,0,0);
   U back[]={0x8d40,activeFbo};
   gpu(109,(uint64_t)back,0,0,0,0);
@@ -124,6 +124,10 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   }
   return result;
 }
+static int glSpan(U ptr,U n){
+  return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
+         (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
+}
 static int graphics(const char *name, U *result) {
   if (!gpu || name[0] != 'g' || name[1] != 'l')
     return 0;
@@ -135,6 +139,93 @@ static int graphics(const char *name, U *result) {
   } table[] = {
 #include "build/ops.inc"
   };
+  if(same(name,"glMultiDrawElementsEXT")||same(name,"glMultiDrawElements")){
+    U type=get(sp+12),indices=get(sp+16),n=get(sp+20),old=sp;
+    if(!n)return 1;
+    if(n>65536||!glSpan(b,4*n)||!glSpan(indices,4*n))return 0;
+    // Replay each subdraw with the same range validation as DrawElements.
+    sp-=32;put(sp,get(old));put(sp+4,a);put(sp+12,type);
+    int ok=1;
+    for(U i=0;i<n&&!boot.error&&ok;i++){
+      U count=get(b+4*i);if(!count)continue;
+      put(sp+8,count);put(sp+16,get(indices+4*i));
+      ok=graphics("glDrawElements",result);
+    }
+    sp=old;return ok&&!boot.error;
+  }
+  if(same(name,"glActiveTextureARB"))name="glActiveTexture";
+  if(same(name,"glSecondaryColor3fvEXT"))name="glSecondaryColor3fv";
+  if(same(name,"glMultiTexCoord2fvARB"))name="glMultiTexCoord2fv";
+  if(same(name,"glMultiTexCoord4fvARB"))name="glMultiTexCoord4fv";
+  if(hotd){
+    // The guest arrays are streamed into VBOs per draw, so ignore lock hints.
+    if(same(name,"glLockArraysEXT")||same(name,"glUnlockArraysEXT"))return 1;
+    static const struct {const char *arb,*core;} aliases[]={
+      {"glCreateProgramObjectARB","glCreateProgram"},{"glCreateShaderObjectARB","glCreateShader"},
+      {"glAttachObjectARB","glAttachShader"},{"glDetachObjectARB","glDetachShader"},
+      {"glCompileShaderARB","glCompileShader"},{"glLinkProgramARB","glLinkProgram"},
+      {"glValidateProgramARB","glValidateProgram"},{"glUseProgramObjectARB","glUseProgram"},
+      {"glUniform1iARB","glUniform1i"},{"glUniform1fARB","glUniform1f"},
+      {"glUniform2fARB","glUniform2f"},{"glUniform3fARB","glUniform3f"},{"glUniform4fARB","glUniform4f"}
+    };
+    for(U i=0;i<sizeof aliases/sizeof aliases[0];i++)
+      if(same(name,aliases[i].arb)){name=aliases[i].core;break;}
+    if(same(name,"glShaderSourceARB")||same(name,"glShaderSource")){
+      U array=get(sp+12),lengths=get(sp+16);
+      const B *strings[128];int sizes[128];
+      if(b>128)return 0;
+      for(U i=0;i<b;i++){
+        U ptr=get(array+i*4);
+        int len=lengths?(int)get(lengths+i*4):-1;
+        if(ptr-BASE>=sizeof image)return 0;
+        U room=sizeof image-(ptr-BASE);
+        strings[i]=address(ptr);
+        if(len<0){
+          len=0;
+          while(len<room && strings[i][len])len++;
+          if(len==room)return 0;
+        }
+        if(len>room)return 0;
+        sizes[i]=len;
+      }
+      struct {U shader,count;const B **src;int *lens;} args={a,b,strings,sizes};
+      checkedGL(223,(uint64_t)&args,0,0,0,0);return 1;
+    }
+    if(same(name,"glGetObjectParameterivARB")||same(name,"glDeleteObjectARB")||same(name,"glGetInfoLogARB")){
+      U program=checkedGL(479,(uint64_t)&a,0,0,0,0);
+      if(same(name,"glDeleteObjectARB"))name=program?"glDeleteProgram":"glDeleteShader";
+      else if(same(name,"glGetObjectParameterivARB")){
+        U ptr=get(sp+12);
+        struct {U obj,key;B *dst;} args={a,b,address(ptr)};
+        if(boot.error)return 0;
+        if(b==0x8b4e)put(ptr,program?0x8b40:0x8b48);
+        else checkedGL(program?193:197,(uint64_t)&args,0,0,0,0);return 1;
+      }else{
+        U len=get(sp+12),ptr=get(sp+16);
+        if(b>65536 || !(ptr-BASE<=sizeof image-b || ptr-STACK<=sizeof stack-b))return 0;
+        struct {U obj,size;B *len,*log;} args={a,b,len?address(len):0,address(ptr)};
+        if(boot.error)return 0;
+        checkedGL(program?192:196,(uint64_t)&args,0,0,0,0);return 1;
+      }
+    }
+    if(same(name,"glBindAttribLocationARB")){
+      struct {U obj,index;B *name;} args={a,b,address(get(sp+12))};
+      if(boot.error)return 0;
+      checkedGL(103,(uint64_t)&args,0,0,0,0);return 1;
+    }
+    if(same(name,"glGetUniformLocationARB")||same(name,"glGetUniformLocation")||same(name,"glGetAttribLocationARB")){
+      struct {U obj;B *name;} args={a,address(b)};
+      if(boot.error)return 0;
+      *result=checkedGL(same(name,"glGetAttribLocationARB")?382:204,(uint64_t)&args,0,0,0,0);return 1;
+    }
+  }
+  if(same(name,"glPixelMapusv")){
+    U ptr=get(sp+12);
+    if(!b || b>65536 || ptr-BASE>sizeof image-2*b)return 0;
+    struct {U map,size; B *data;} args={a,b,address(ptr)};
+    checkedGL(992,(uint64_t)&args,0,0,0,0);
+    glCalls++;return 1;
+  }
   _Alignas(8) B block[128] = {0};
   if (same(name, "glTexImage2D") || same(name, "glTexSubImage2D") ||
       same(name, "glCompressedTexImage2D")) {
@@ -195,6 +286,14 @@ static int graphics(const char *name, U *result) {
                  {"glLoadMatrixf", 960, 0},
                  {"glMultMatrixf", 976, 0},
                  {"glMultTransposeMatrixf", 1130, 0},
+                 {"glSecondaryColor3fv",1173,0},
+                 {"glColor3fv",866,0},{"glColor4fv",882,0},
+                 {"glTexGenfv",1081,2},
+                 {"glMultiTexCoord1fv",1134,1},{"glMultiTexCoord3fv",1150,1},
+                 {"glMultiTexCoord4fv",1158,1},
+                 {"glUniform2fvARB",242,2},{"glUniform3fvARB",248,2},
+                 {"glUniform4fvARB",254,2},{"glUniformMatrix4fvARB",262,3},
+                 {"glUniformMatrix3fvARB",261,3},{"glUniformMatrix2fvARB",260,3},
                  {"glColor4ubv", 888, 0},
                  {"glLightfv", 953, 2},
                  {"glVertex3fv", 1097, 0},
@@ -208,6 +307,11 @@ static int graphics(const char *name, U *result) {
     if (same(name, vectors[i].name)) {
       U count = vectors[i].argc, p = get(sp + 4 + 4 * count),
         span = vectors[i].op == 1267 ? get(sp + 12) : 64;
+      if(vectors[i].op>=242 && vectors[i].op<=262){
+        if(!b)return 1;
+        if(b>16384)return 0;
+        span=64*b;
+      }
       if (!span || span > sizeof image ||
           !((p - BASE <= sizeof image - span) ||
             (span <= sizeof stack && p - STACK <= sizeof stack - span)))
@@ -277,6 +381,37 @@ static int graphics(const char *name, U *result) {
   }
   // Accept offsets into buffer objects only, never raw client pointers.
   static U vertexBuffer, indexBuffer, arrayConfigured;
+  // Stream interleaved guest vertices to a private VBO at draw time.
+  static U streamVbo,clientBase,clientFormat,clientStride,clientSize;
+  if(same(name,"glInterleavedArrays")){
+    static const U sizes[]={8,12,12,16,24,24,40,20,32,24,32,32,48,60};
+    if(a<0x2a20||a>0x2a2d||b>65536)return 0;
+    clientSize=sizes[a-0x2a20];clientStride=b?b:clientSize;
+    clientFormat=a;clientBase=get(sp+12);
+    if(!vertexBuffer)return clientBase!=0;
+    struct {U format,stride;uint64_t offset;} inter={a,b,clientBase};
+    checkedGL(1119,(uint64_t)&inter,0,0,0,0);
+    clientBase=0;arrayConfigured=1;return 1;
+  }
+  if(clientBase&&same(name,"glDrawArrays")){
+    U count=get(sp+12);if(!count)return 1;
+    if(b>1048576||count>1048576)return 0;
+    uint64_t len=(uint64_t)(b+count-1)*clientStride+clientSize;
+    if(len>sizeof image||!glSpan(clientBase,len))return 0;
+    if(!streamVbo){
+      struct {U count;U*p;} gen={1,&streamVbo};
+      checkedGL(179,(uint64_t)&gen,0,0,0,0);if(!streamVbo)return 0;
+    }
+    U bind[]={0x8892,streamVbo};
+    checkedGL(104,(uint64_t)bind,0,0,0,0);
+    struct {U target;uint64_t size;B*data;U usage;} buf={0x8892,len,address(clientBase),0x88e0};
+    checkedGL(121,(uint64_t)&buf,0,0,0,0);
+    struct {U format,stride;uint64_t offset;} inter={clientFormat,clientStride,0};
+    checkedGL(1119,(uint64_t)&inter,0,0,0,0);
+    U draw[]={a,b,count};checkedGL(168,(uint64_t)draw,0,0,0,0);
+    bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
+    glCalls++;return 1;
+  }
   if (same(name, "glBindBuffer")) {
     if (a == 0x8892)
       vertexBuffer = b;
@@ -289,19 +424,82 @@ static int graphics(const char *name, U *result) {
     name = "glDisableVertexAttribArray";
   if (same(name, "glClientActiveTextureARB"))
     name = "glClientActiveTexture";
-  U pointerOp = same(name, "glVertexPointer")            ? 1125
+  static U texUnit;
+  if(same(name,"glClientActiveTexture")&&a>=0x84c0&&a<0x84c8)texUnit=a-0x84c0;
+  if(same(name,"glVertexAttribPointer"))name="glVertexAttribPointerARB";
+  U pointerOp = same(name, "glSecondaryColorPointer") ? 1184
+                : same(name,"glFogCoordPointer") ? 1163
+                : same(name, "glVertexPointer")            ? 1125
                 : same(name, "glTexCoordPointer")        ? 1124
                 : same(name, "glColorPointer")           ? 1112
                 : same(name, "glNormalPointer")          ? 1120
                 : same(name, "glVertexAttribPointerARB") ? 266
                 : same(name, "glDrawElements")           ? 170
                                                          : 0;
+  // For client arrays hold only a guest offset and format until the draw.
+  typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
+  static Client arrays[29];
+  if(hotd && pointerOp && pointerOp!=170){
+    if(pointerOp==266&&a>=16)return 0;
+    U id=pointerOp==1125?0:pointerOp==1120?1:pointerOp==1112?2:pointerOp==1184?3:
+         pointerOp==1163?4:pointerOp==1124?5+texUnit:13+a;
+    Client *t=arrays+id;t->base=0;
+    if(!vertexBuffer){
+      U n=pointerOp==266?5:(pointerOp==1120||pointerOp==1163)?2:3;
+      U p=get(sp+4+4*n);
+      if(!p)return 1;
+      U components=n==2?(pointerOp==1120?3:1):n==5?b:a;
+      U type=n==2?a:n==5?get(sp+12):b;
+      U size=type==0x140a?8:type==0x1406||type==0x1405||type==0x1404?4:
+             type==0x1403||type==0x1402?2:type==0x1400||type==0x1401?1:0;
+      U stride=get(sp+4*n);
+      if(!size||!components||components>4||stride>65536||!glSpan(p,components*size))return 0;
+      t->base=p;t->width=components*size;t->step=stride?stride:t->width;t->op=pointerOp;t->unit=texUnit;
+      for(U i=0;i<n;i++)((U*)t->layout)[i]=get(sp+4+i*4);
+      if(id==0||id==13){clientBase=0;arrayConfigured=1;}
+      return 1;
+    }
+  }
+  if(hotd && (pointerOp==170||same(name,"glDrawArrays"))){
+    U high=0;
+    if(!pointerOp){
+      U count=get(sp+12);if(!count)return 1;
+      if(b>1048576||count>1048576)return 0;
+      high=b+count-1;
+    }else if(!indexBuffer){
+      U type=get(sp+12),size=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
+      U src=get(sp+16);if(!b)return 1;
+      if(!size||b>1048576||!glSpan(src,b*size))return 0;
+      for(U i=0;i<b;i++){
+        U v=get(src+i*size)&(size==1?255:size==2?65535:~0u);if(v>high)high=v;
+      }
+    }
+    for(U i=0;i<29;i++){
+      Client*t=arrays+i;if(!t->base)continue;
+      if(pointerOp&&indexBuffer)return 0;
+      uint64_t len=(uint64_t)high*t->step+t->width;
+      if(len>sizeof image||!glSpan(t->base,len))return 0;
+      if(!t->vbo){
+        struct {U count;U*p;} gen={1,&t->vbo};
+        checkedGL(179,(uint64_t)&gen,0,0,0,0);if(!t->vbo)return 0;
+      }
+      U bind[]={0x8892,t->vbo};checkedGL(104,(uint64_t)bind,0,0,0,0);
+      struct {U target;uint64_t size;B*data;U usage;} data={0x8892,len,address(t->base),0x88e0};
+      checkedGL(121,(uint64_t)&data,0,0,0,0);
+      U unit=0x84c0+t->unit;
+      if(t->op==1124)checkedGL(1126,(uint64_t)&unit,0,0,0,0);
+      checkedGL(t->op,(uint64_t)t->layout,0,0,0,0);
+      unit=0x84c0+texUnit;
+      if(t->op==1124)checkedGL(1126,(uint64_t)&unit,0,0,0,0);
+      bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
+    }
+  }
   if (pointerOp) {
-    U count = pointerOp == 266 ? 5 : pointerOp == 1120 ? 2 : 3;
+    U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
     U offset = get(sp + 4 + count * 4);
     if(pointerOp==170 && !indexBuffer){
       U type=get(sp+12),size=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
-      if(!size||!b||b>1048576||offset-BASE>sizeof image-b*size)return 0;
+      if(!size||!b||b>1048576||!glSpan(offset,b*size))return 0;
       struct {U mode,n,type; B *indices;} draw={a,b,type,address(offset)};
       checkedGL(170,(uint64_t)&draw,0,0,0,0);
       glCalls++;return 1;
@@ -314,8 +512,9 @@ static int graphics(const char *name, U *result) {
     checkedGL(pointerOp, (uint64_t)block, 0, 0, 0, 0);
     // glVertexPointer captures the buffer binding. Particle draws may unbind
     // ARRAY_BUFFER afterwards without losing the configured vertex array.
-    if (pointerOp == 1125 || (pointerOp == 266 && a == 0))
-      arrayConfigured = 1;
+    if (pointerOp == 1125 || (pointerOp == 266 && a == 0)){
+      clientBase=0;arrayConfigured = 1;
+    }
     glCalls++;
     return 1;
   }
@@ -343,8 +542,8 @@ static int graphics(const char *name, U *result) {
   }
   // ABC uses a square working viewport on the main target during aircraft selection.
   // Leave render-to-texture passes and small utility viewports unchanged.
-  if ((code==267 || code==221) && activeFbo==screen && get(sp+12)==1024 && get(sp+16)==1024) {
-    ((U*)block)[2]=640; ((U*)block)[3]=480;
+  if (!hotd && (code==267 || code==221) && activeFbo==screen && get(sp+12)==1024 && get(sp+16)==1024) {
+    ((U*)block)[2]=VIDEO_W; ((U*)block)[3]=VIDEO_H;
   }
   if(code==267||code==221){
     RectState *rs=rects+drawable;

@@ -174,6 +174,7 @@ static int packedOp(U code){
   }
   return 1;
 }
+static U mxcsr=0x1f80;
 static void extended(void) {
   U code = byte();
   if(packedOp(code))return;
@@ -189,6 +190,60 @@ static void extended(void) {
     return;
   }
   U m = byte(), a = m < 192 ? ea(m) : 0, k = (m >> 3) & 7;
+  if(code==0x5a){
+    U j=m&7;
+    typedef union {double d;U u[2];} Real;
+    Real x={.d=fl(m<192?get(a):scalar[j])};
+    Real y={.d=fl(m<192?get(a+4):lanes[j][0])};
+    scalar[k]=x.u[0];lanes[k][0]=x.u[1];lanes[k][1]=y.u[0];lanes[k][2]=y.u[1];
+    return;
+  }
+  if(code==0x58||code==0x59||code==0x5c||code==0x5d||code==0x5e||code==0x5f||
+     code==0x51||code==0x52||code==0x53||code==0xc6||code==0x14||code==0x15||
+     code==0x12||code==0x13||code==0x16||code==0x17||code==0x2b){
+    U j=m&7, x[4]={scalar[k],lanes[k][0],lanes[k][1],lanes[k][2]};
+    U y[4]={scalar[j],lanes[j][0],lanes[j][1],lanes[j][2]};
+    if(code==0x13||code==0x17||code==0x2b){
+      if(m>=192){boot.error=2;return;}
+      for(U i=0;i<(code==0x2b?4:2);i++)put(a+i*4,x[i+(code==0x17?2:0)]);
+      return;
+    }
+    if(m<192)for(U i=0;i<(code==0x12||code==0x16?2:4);i++)y[i]=get(a+4*i);
+    U mask=code==0xc6?byte():0;
+    for(U i=0;i<4;i++){
+      U *d=i?&lanes[k][i-1]:&scalar[k];
+      float l=fl(x[i]),rgt=fl(y[i]);
+      switch(code){
+      case 0x12:if(i<2)*d=y[i+(m>=192?2:0)];break;
+      case 0x16:if(i>=2)*d=y[i-2];break;
+      case 0x14:case 0x15:*d=(i&1?y:x)[i/2+(code==0x15?2:0)];break;
+      case 0xc6:*d=(i<2?x:y)[(mask>>(i*2))&3];break;
+      case 0x51:*d=bits(__builtin_sqrtf(rgt));break;
+      case 0x52:*d=bits(1.0f/__builtin_sqrtf(rgt));break;
+      case 0x53:*d=bits(1.0f/rgt);break;
+      case 0x58:*d=bits(l+rgt);break;
+      case 0x59:*d=bits(l*rgt);break;
+      case 0x5c:*d=bits(l-rgt);break;
+      case 0x5d:*d=l<rgt?x[i]:y[i];break;
+      case 0x5e:*d=bits(l/rgt);break;
+      case 0x5f:*d=l>rgt?x[i]:y[i];break;
+      }
+    }
+    return;
+  }
+  if(code==0xae && m<192){
+    if(k==0){
+      for(U i=0;i<512;i+=4)put(a+i,0);
+      put(a,cw|(sw<<16));put(a+24,mxcsr);put(a+28,0xffff);
+      for(U j=0;j<8;j++){
+        put(a+160+16*j,scalar[j]);
+        for(U l=0;l<3;l++)put(a+164+16*j+4*l,lanes[j][l]);
+      }
+    }else if(k==2)mxcsr=get(a);
+    else if(k==3)put(a,mxcsr);
+    else boot.error=2;
+    return;
+  }
   if (code == 0x28 || code == 0x29 || code == 0x10 || code == 0x11 ||
       code == 0x55 || code == 0x57 || code == 0x54 || code == 0x56) {
     for (U i = 0; i < 4; i++) {

@@ -65,8 +65,8 @@ static int device(U fd, U cmd, U p) {
       return jvs(p);
     if ((pending & 4095) != 0x120 || dst > sizeof shared - 128)
       return 0;
-    const char serial[] = "ABC0-00000000001";
-    for (U i = 0; i < sizeof serial; i++)
+    const char *serial=hotd?"FE11-X018012022X":"ABC0-00000000001";
+    for (U i = 0; i < 17; i++)
       shared[dst + 96 + i] = serial[i];
     break;
   }

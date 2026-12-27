@@ -16,10 +16,14 @@ enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbfe00000 };
 #define KEEP __attribute__((section(".bss.replay")))
 static KEEP B file[SIZE + 1];
 static B image[896 << 20], stack[1048576];
-static U pixels[640 * 480], keys;
+static KEEP U hotd, testBoot;
+static int aim[2];
+#define VIDEO_W (hotd?1280u:640u)
+#define VIDEO_H (hotd?768u:480u)
+static U pixels[1280 * 768], keys;
 static int yielded, testEnded;
 static U frameStartSteps;
-static U raw[640 * 480];
+static U raw[1280 * 768];
 static short audioOut[1600];
 static struct {
   U crc, segments, entry, imports, main, init, pc, steps, error, frames,
@@ -30,6 +34,7 @@ static struct {
   U board, jvs, gl, swaps, menu, limit, visible, changed, glErr, glOp, glArg,
       glRet, recvs, reqs, locks, mask, pkt[4];
   U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8], simultaneousStreams;
+  U missed,logCount;char missing[48][96],log[48][96];
 } boot;
 
 static B *address(U);
@@ -63,6 +68,7 @@ static void initBoard(void) {
 
   // ABC cabinet EEPROM record. Use a fixed clock and calibrated axes on
   // every cold start. Blank game settings select a motorized cabinet.
+  if(hotd)return;
   B *cfg=nv+4096;
   memcpy(cfg+4,"SBJJ000\0ABCX",12);
   cfg[20]=60;
@@ -80,15 +86,19 @@ static void initBoard(void) {
   }
   memcpy(cfg+128,cfg,128);
 }
+static KEEP U elfSize,elfCrc,profile;
 static int openGame(void) {
   long fd=__syscall2(2,(long)"rom",0);
   if(fd<0)return 0;
   int ok=scanZip(fd);
   __syscall1(3,fd);
   if(!ok)return 0;
-  U id=lookupEntry("abc");
-  if(!id || entries[id-1].size!=SIZE || entries[id-1].crc!=0x1fdaecd3 ||
-     !readEntry(id,0,file,SIZE))return 0;
+  U id=lookupEntry(hotd?(testBoot?"elf/hod4testM.elf":"elf/hod4M.elf"):"abc");
+  elfSize=hotd?(testBoot?262540:6942064):SIZE;
+  elfCrc=hotd?(testBoot?0x6da6e511:0x42eed61a):0x1fdaecd3;
+  profile=hotd?(testBoot?0x6210582b:0xe213414d):PROFILE_CRC;
+  if(!id || entries[id-1].size!=elfSize || entries[id-1].crc!=elfCrc ||
+     !readEntry(id,0,file,elfSize))return 0;
   initBoard();
   return 1;
 }
@@ -123,10 +133,10 @@ static void put(U a, U x) {
 static U dynamic[24];
 static int mapElf(void) {
   if (word(file) != 0x464c457f || file[4] != 1 || file[5] != 1 ||
-      word(file + 16) != 0x30002 || crc32(file, SIZE) != 0x1fdaecd3)
+      word(file + 16) != 0x30002 || crc32(file, elfSize) != elfCrc)
     return 0;
   U table = word(file + 28), dyn = 0, len = 0;
-  if (table > SIZE - 32u * file[44] || file[42] != 32 || file[45])
+  if (table > elfSize - 32u * file[44] || file[42] != 32 || file[45])
     return 0;
   for (int i = 0; i < file[44]; i++) {
     B *ph = file + table + 32 * i;
@@ -138,7 +148,7 @@ static int mapElf(void) {
     }
     if (word(ph) != 1)
       continue;
-    if (n > size || n > SIZE || off > SIZE - n || size > sizeof image ||
+    if (n > size || n > elfSize || off > elfSize - n || size > sizeof image ||
         va - BASE > sizeof image - size)
       return 0;
     B *dst = image + (va - BASE);
@@ -147,8 +157,12 @@ static int mapElf(void) {
     boot.segments++;
   }
   boot.crc = crc32(image + 10, 0x4000);
-  if (boot.crc != PROFILE_CRC || !dyn || len > 4096)
+  if (boot.crc != profile || !dyn || len > 4096)
     return 0;
+  if(hotd && !testBoot){
+    if(HOTD4_RECORD-BASE>sizeof image-sizeof hotd4Record)return 0;
+    memcpy(image+(HOTD4_RECORD-BASE),hotd4Record,sizeof hotd4Record);
+  }
   for (U i = 0; i + 8 <= len; i += 8) {
     U tag = get(dyn + i);
     if (!tag)
@@ -198,17 +212,20 @@ API void _start(void) {}
 static int startGame(void) {
   if (!mapElf())
     return 0;
+  if(hotd)heap=0x0a800000;
   sp = STACK + sizeof stack - 64;
   put(sp, testBoot ? 2 : 1);
   if(testBoot){
-    put(sp+8,sp+40);
-    put(sp+40,0x742d); // argv[1] = "-t"
+    put(sp+8,sp+52);
+    put(sp+52,0x742d); // argv[1] = "-t"
   }
   put(sp + 4, sp + 32);
-  put(sp + 32, 0x636261);
+  if(hotd)memcpy(address(sp+32),testBoot?"hod4testM.elf":"hod4M.elf",testBoot?14:10);
+  else put(sp + 32, 0x636261);
   return 1;
 }
 API const char *GetLoadError(void) {
+  if(hotd)return saveError?"Invalid HOTD4 save":"Expected HOTD4 ZIP containing elf/hod4M.elf and elf/hod4testM.elf";
   if(saveError)return "Invalid ABC save data. Use the exported ZIP or matching eeprom.bin and sram.bin.";
   return "Expected After Burner Climax ZIP with abc, rom/ and shader/ at the root";
 }
@@ -216,6 +233,7 @@ extern B abc_zero[], abc_zero_end[], abc_data[], abc_data_end[];
 static KEEP B initialData[32768], initialNV[sizeof nv];
 enum { HISTORY = 1 << 20 };
 static KEEP uint16_t history[HISTORY];
+static KEEP int16_t aimHistory[HISTORY][2];
 
 static void copyBytes(B *dst, const B *src, size_t n) {
   for (size_t i = 0; i < n; i++)
@@ -223,6 +241,7 @@ static void copyBytes(B *dst, const B *src, size_t n) {
 }
 API int Init(void) {
   size_t size = (uintptr_t)abc_data_end - (uintptr_t)abc_data;
+  selectMachine();
   if (size > sizeof initialData || !openGame())
     return 0;
   if(!loadSettingsAndSaves()){saveError=1;return 0;}
@@ -238,11 +257,14 @@ static void runFrame(void) {
     coins++;
   boot.buttons = keys;
   // The two front-panel switches are active low.
-  ports[0x538] = 0xf9c & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
+  // DIP 4 and 5 select the Lindbergh 1280x768 monitor.
+  ports[0x538] = (hotd?0x9fc:0xf9c) & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
   if (yielded) {
-    yielded = 0;
-    push(0xffffffc0);
-    boot.pc = boot.display;
+    if(yielded==1){
+      push(0xffffffc0);
+      boot.pc=boot.display;
+    }
+    yielded=0;
     tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
@@ -250,8 +272,8 @@ static void runFrame(void) {
     step();
   if(testEnded){
     memset(audioOut,0,sizeof audioOut);
-    for(U i=0;i<640*480;i++)pixels[i]=0xff101c2a;
-    text(42,160,"After Burner Climax / Test complete",0xff62dfc1);
+    for(U i=0;i<VIDEO_W*VIDEO_H;i++)pixels[i]=0xff101c2a;
+    text(42,160,hotd?"HOTD4 / Test complete":"After Burner Climax / Test complete",0xff62dfc1);
     text(42,218,"Game > Export Save Data",0xffffffff);
     text(42,260,"Start a normal project with the ZIP.",0xffffffff);
     return;
@@ -261,6 +283,12 @@ static void runFrame(void) {
     boot.limit = boot.pc;
   boot.locks = get(0xa0a1800);
   boot.mask = get(0xa0a1804);
+  if(hotd)for(U i=0;i<=created;i++){
+    boot.controls[i/2][i%2*4]=tasks[i].pc;
+    boot.controls[i/2][i%2*4+1]=tasks[i].wake;
+    boot.controls[i/2][i%2*4+2]=tasks[i].wait;
+    boot.controls[i/2][i%2*4+3]=tasks[i].parent;
+  }
   boot.heapBytes=heap-BASE;
   mixFrame();
   memcpy(boot.lastRect,&rects[1],32);
@@ -277,6 +305,7 @@ API void StateLoaded(void){
 API void FrameAdvance(uint64_t ticks) {
   if (gpu && screen && !gpu(477, (uint64_t)&screen, 0, 0, 0, 0)) {
     U frame = boot.frames, buttons = keys;
+    int x=aim[0],y=aim[1];
 
     if (frame > HISTORY) {
       boot.error = 7;
@@ -292,10 +321,12 @@ API void FrameAdvance(uint64_t ticks) {
     }
     for (U i = 0; i < frame && !boot.error; i++) {
       keys = history[i];
+      if(hotd){aim[0]=aimHistory[i][0];aim[1]=aimHistory[i][1];}
       runFrame();
     }
-    keys = buttons;
+    keys = buttons;aim[0]=x;aim[1]=y;
   }
+  if(hotd && boot.frames<HISTORY){aimHistory[boot.frames][0]=aim[0];aimHistory[boot.frames][1]=aim[1];}
   if (boot.frames < HISTORY)
     history[boot.frames] = keys;
   runFrame();
@@ -304,10 +335,12 @@ API void SetButton(int i, int on) {
   if ((U)i < 32)
     keys = on ? keys | (1u << i) : keys & ~(1u << i);
 }
-API void SetAxis(int i, int value) {}
+API void SetAxis(int i, int value) {
+  if(hotd && (U)i<2)aim[i]=value < -10000?-10000:value>10000?10000:value;
+}
 API U *GetVideoBgra(void) { return pixels; }
-API int GetVideoWidth(void) { return 640; }
-API int GetVideoHeight(void) { return 480; }
+API int GetVideoWidth(void) { return VIDEO_W; }
+API int GetVideoHeight(void) { return VIDEO_H; }
 API short *GetAudio(void) { return audioOut; }
 API int GetAudioSampleCount(void) { return 800; }
 API int GetMemoryDomainCount(void) { return 2; }

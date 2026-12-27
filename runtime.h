@@ -1,5 +1,18 @@
 #include "sound.h"
 #include "sort.h"
+// Only guest tokens cross the emulated glX function-pointer boundary.
+#define PROC_BASE 0xfff00000u
+static char glNames[2048][80];
+static U glCount;
+static U glProc(U a){
+  char name[80]={0};
+  for(U i=0;i<79;i++)if(!(name[i]=*address(a+i)))break;
+  if(name[0]!='g'||name[1]!='l')return 0;
+  for(U i=0;i<glCount;i++)if(same(glNames[i],name))return PROC_BASE+i;
+  if(glCount==2048)return 0;
+  memcpy(glNames[glCount],name,80);
+  return PROC_BASE+glCount++;
+}
 static U visibility, reshape;
 #include "format.h"
 #include "strings.h"
@@ -12,6 +25,7 @@ static int prefix(const char *a, const char *b) {
   return !*b;
 }
 static int runtime(const char *name) {
+  static U completed[12],mainWait;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
   if (IS("usleep") && current) {
@@ -32,7 +46,14 @@ static int runtime(const char *name) {
   else if (IS("glutInitWindowSize")) {
     boot.width = a;
     boot.height = b;
-  } else if (IS("glutCreateWindow")) {
+  } else if(IS("glXGetProcAddressARB")||IS("glXGetProcAddress")){
+    result=glProc(a);
+  } else if(IS("glutGameModeString")){
+    boot.width=VIDEO_W; boot.height=VIDEO_H;
+
+  } else if(IS("glutGameModeGet")){
+    result=a==2?VIDEO_W:a==3?VIDEO_H:a==4?32:a==5?60:1;
+  } else if (IS("glutCreateWindow")||IS("glutEnterGameMode")) {
     if (!makeScreen())
       return 0;
     result = 1;
@@ -58,6 +79,24 @@ static int runtime(const char *name) {
   } else if (IS("free") || IS("_ZdlPv") || IS("_ZdaPv") ||
              IS("_ZNSt24__default_alloc_templateILb1ELi0EE10deallocateEPvj")) {
     releaseBlock(a);
+  }else if(hotd && IS("sem_open")){
+    static char names[32][64];
+    static U handles[32];
+    U len=length(a);
+    if(!len || len>=64 || boot.error)return 0;
+    for(U i=0;i<32;i++){
+      if(handles[i] && !pathIs(a,names[i]))continue;
+      if(!handles[i]){
+        if(!(b&64)){result=~0u;break;}
+        for(U j=0;j<len;j++)names[i][j]=*address(a+j);
+        handles[i]=allocateBlock(16);
+        put(handles[i],boot.args[3]);
+      }
+      result=handles[i];break;
+    }
+    if(!result)return 0;
+  }else if(hotd && IS("sem_close")){
+    result=0;
   } else if (IS("sem_init"))
     put(a, n);
   else if (IS("sem_post"))
@@ -66,13 +105,79 @@ static int runtime(const char *name) {
     if (!get(a))
       return 0;
     put(a, get(a) - 1);
+  } else if (hotd && IS("getenv") && pathIs(a,"__GL_SYNC_TO_VBLANK")){
+    result=0xa7d3000;
+    put(result,'1');
   } else if (IS("setenv") ||
              IS("getenv") || IS("dlopen") || IS("iopl") || IS("usleep") ||
-             IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
+             IS("kswap_collect") || IS("sched_yield") || IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
              IS("pthread_mutex_lock") || IS("pthread_mutex_unlock") ||
              IS("pthread_mutex_destroy") || IS("pthread_mutexattr_init") ||
              IS("pthread_mutexattr_settype") ||
              IS("pthread_mutexattr_destroy")) {
+  } else if(IS("sinhf")||IS("coshf")||IS("tanhf")||IS("hypot")){
+    double x=fl(a);
+    top=(top-1)&7;
+    if(IS("hypot")){
+      x=read64(sp+4);double y=read64(sp+12);
+      fp[top]=__builtin_sqrt(x*x+y*y);
+    }else fp[top]=IS("sinhf")?(exponential(x)-exponential(-x))*0.5:
+                  IS("coshf")?(exponential(x)+exponential(-x))*0.5:
+                  1-2/(exponential(2*x)+1);
+  }else if(IS("localtime")){
+    U tm=0xa7d5200;
+    U t=get(a),days=t/86400,y=1970,mo=0;
+    put(tm,t%60);put(tm+4,t/60%60);put(tm+8,t/3600%24);
+    put(tm+24,(days+4)%7);
+    for(;;y++){
+      U year=365+(!(y%4)&&(y%100||!(y%400)));
+      if(days<year)break;
+      days-=year;
+    }
+    U months[]={31,28+(!(y%4)&&(y%100||!(y%400))),31,30,31,30,31,31,30,31,30,31};
+    put(tm+28,days);
+    while(mo<11&&days>=months[mo])days-=months[mo++];
+    put(tm+12,days+1);put(tm+16,mo);put(tm+20,y-1900);result=tm;
+  } else if(IS("atof")){
+    U p=a;
+    while(*address(p)==' '||*address(p)==9)p++;
+    int neg=*address(p)=='-';
+    if(neg||*address(p)=='+')p++;
+    double v=0,scale=1;
+    while((U)(*address(p)-'0')<10)v=v*10+(*address(p++)-'0');
+    if(*address(p)=='.'){
+      p++;
+      while((U)(*address(p)-'0')<10){scale*=0.1;v+=scale*(*address(p++)-'0');}
+    }
+    if((*address(p)|32)=='e'){
+      ++p;
+      int down=*address(p)=='-';
+      if(down||*address(p)=='+')++p;
+      U e=0;
+      while(e<310 && (U)(*address(p)-'0')<10)e=e*10+(*address(p++)-'0');
+      while(e--)v*=down?0.1:10;
+    }
+    top=(top-1)&7;fp[top]=neg?-v:v;
+  } else if(IS("atoi")||IS("__strtol_internal")||IS("__strtoul_internal")){
+    U base=IS("atoi")?10:n,p=a;
+    while(!boot.error && (*address(p)==' '||(*address(p)>=9&&*address(p)<=13)))p++;
+    int neg=*address(p)=='-';
+    if(neg || *address(p)=='+')p++;
+    if((!base||base==16) && *address(p)=='0' && (*address(p+1)|32)=='x'){p+=2;base=16;}
+    if(!base)base=*address(p)=='0'?8:10;
+    U start=p;
+    for(;!boot.error;p++){
+      U c=*address(p),digit=c>='0' && c<='9'?c-'0':(c|32)>='a' && (c|32)<='z'?(c|32)-'a'+10:~0u;
+      if(digit>=base)break;
+      result=result*base+digit;
+    }
+    if(neg)result=-result;
+    if(!IS("atoi")&&b)put(b,p==start?a:p);
+  } else if(IS("strchr")||IS("strrchr")){
+    for(U p=a;!boot.error;p++){
+      if(*address(p)==(B)b){result=p;if(IS("strchr"))break;}
+      if(!*address(p))break;
+    }
   } else if (IS("strstr")) {
     for(U i=0;i<1048576&&!boot.error;i++){
       U j=0;
@@ -115,7 +220,34 @@ static int runtime(const char *name) {
     ip = pop();
     switchTo(tasks[current].parent);
     return 1;
+  } else if(hotd && IS("pthread_cond_wait")){
+    // A cooperatively dispatched worker can finish before main starts waiting.
+    U i=1;
+    while(i<=created && completed[i]!=a)i++;
+    if(i<=created){completed[i]=0;mainWait=0;}
+    else {
+      static U next;
+      U tries=0;
+      while(tries++<created){
+        next=next%created+1;
+        if(tasks[next].wake){i=next;break;}
+      }
+      if(i>created)return 0;
+      mainWait=a;
+      ip=boot.pc;
+      resumeWorker(i);
+      return 1;
+    }
   } else if (IS("pthread_cond_signal") || IS("pthread_cond_broadcast")) {
+    if(hotd && current && mainWait==a){
+      completed[current]=a;
+      if(IS("pthread_cond_broadcast"))for(U i=1;i<=created;i++)
+        if(tasks[i].wait==a){tasks[i].wait=0;tasks[i].wake=boot.frames;}
+      r[0]=0;ip=pop();
+      tasks[current].wake=boot.frames;
+      switchTo(0);
+      return 1;
+    }
     for (U i = 1; i <= created; i++)
       if (tasks[i].wait == a) {
         tasks[i].wait = 0;
@@ -124,6 +256,7 @@ static int runtime(const char *name) {
         resumeWorker(i);
         return 1;
       }
+    if(hotd && current)completed[current]=a;
   } else if (IS("pthread_attr_init") || IS("pthread_attr_destroy") ||
              IS("pthread_attr_setstacksize") ||
              IS("pthread_attr_setdetachstate") || IS("pthread_cond_init")) {
@@ -133,8 +266,67 @@ static int runtime(const char *name) {
     put(a, 60);
   else if (IS("glXWaitVideoSyncSGI"))
     put(n, boot.swaps);
+  else if(hotd && (IS("XextCreateExtension")||IS("XextFindDisplay")||IS("XextAddDisplay"))){
+    result=IS("XextCreateExtension")?0xa7d3900:0xa7d3940;
+    put(0xa7d3944,0xa7d0000);
+  }else if(hotd && (IS("XMissingExtension")||IS("XextRemoveDisplay"))){
+    result=0;
+  }
+  else if(hotd && IS("glGetString") && a>=0x1f00 && a<=0x1f03){
+    static const char *const strings[]={"NVIDIA Corporation","GeForce 6800","2.0",
+      "GL_ARB_multitexture GL_ARB_vertex_buffer_object GL_ARB_vertex_program "
+      "GL_ARB_fragment_program GL_EXT_texture_compression_s3tc GL_EXT_framebuffer_object "
+      "GL_ARB_shader_objects GL_ARB_vertex_shader GL_ARB_fragment_shader GL_ARB_texture_rectangle"};
+    result=0xa7d4000+(a-0x1f00)*1024;
+    const char *src=strings[a-0x1f00];
+    for(U i=0;;i++)if(!(*address(result+i)=src[i]))break;
+  }
+  else if(IS("__cxa_guard_acquire"))result=!*address(a);
+  else if(IS("__cxa_guard_release"))*address(a)=1;
+  else if(IS("__udivdi3")||IS("__umoddi3")||IS("__divdi3")){
+    uint64_t x=a|((uint64_t)b<<32), y=n|((uint64_t)boot.args[3]<<32);
+    if(!y)return 0;
+    uint64_t q=IS("__udivdi3")?x/y:x%y;
+    if(IS("__divdi3")){
+      if(x==(1ull<<63) && y==~0ull)return 0;
+      q=(int64_t)x/(int64_t)y;
+    }
+    result=q;r[2]=q>>32;
+  }else if(hotd && (IS("glXChooseVisual")||IS("glXGetVisualFromFBConfig"))){
+    result=0xa7d3400;
+    put(result,0xa7d3500);put(result+4,1);put(result+12,24);put(result+16,4);
+  }else if(hotd && IS("XOpenDisplay")){
+    result=0xa7d0000;
+    put(result+132,0);put(result+136,1);put(result+140,0xa7d3800);
+    put(0xa7d3808,1);put(0xa7d380c,VIDEO_W);put(0xa7d3810,VIDEO_H);
+  }else if(hotd && IS("XCreateWindow")){
+    boot.width=boot.args[4];boot.height=get(sp+24);
+    if(!screen && !makeScreen())return 0;
+    result=1;
+  }else if(hotd && (IS("XPending")||IS("XGrabPointer"))){
+    result=0;
+  }else if(hotd && IS("XTranslateCoordinates")){
+    put(get(sp+24),boot.args[3]);put(get(sp+28),boot.args[4]);put(get(sp+32),0);
+    result=1;
+  }else if(hotd && (IS("glXCreateContext")||IS("XCreateColormap")||
+    IS("XSetStandardProperties")||IS("XMapWindow")||IS("XMoveWindow")||
+    IS("XFlush")||IS("XSync")||IS("XWarpPointer")||IS("XSetInputFocus")||IS("XCreateFontCursor")||
+    IS("XDefineCursor")||IS("XCreateBitmapFromData")||IS("XCreatePixmapCursor")||
+    IS("XFreePixmap")||IS("XAutoRepeatOff"))){
+    result=1;
+  }
+  else if(IS("sysctl")){
+    result=~0u; // unavailable in the virtual Linux environment
+  }else if(IS("glXQueryExtension") || IS("glXQueryVersion")){
+    if(b)put(b,IS("glXQueryVersion")?1:0);
+    if(n)put(n,IS("glXQueryVersion")?3:0);
+    result=1;
+  }else if(IS("glXQueryExtensionsString")){
+    const char ext[]="GLX_SGIX_fbconfig GLX_SGIX_pbuffer GLX_ARB_get_proc_address GLX_SGI_video_sync";
+    result=0xa7d3100;memcpy(address(result),ext,sizeof ext);
+  }
   else if (IS("XOpenDisplay") || IS("glXGetCurrentDisplay"))
-    result = 0xa0d0000;
+    result = (hotd?0xa7d0000:0xa0d0000);
   else if (IS("glXGetCurrentContext") || IS("glXGetCurrentDrawable"))
     result = drawable;
   else if (
@@ -152,7 +344,7 @@ static int runtime(const char *name) {
               pathIs(a, "/dev/tts/0") || pathIs(a, "/dev/tts/1")))
     result = ~0u;
   else if (IS("__errno_location")) {
-    result = 0xa0d0800;
+    result = (hotd?0xa7d0800:0xa0d0800);
     put(result, 2);
   } else if (IS("open") && pathIs(a, "/dev/lbb"))
     result = LBB;
@@ -191,8 +383,8 @@ static int runtime(const char *name) {
     result = n;
   } else if (IS("glXChooseFBConfig")) {
     put(boot.args[3], 1);
-    put(0xa0d0100, 1);
-    result = 0xa0d0100;
+    put((hotd?0xa7d0100:0xa0d0100), 1);
+    result = (hotd?0xa7d0100:0xa0d0100);
   } else if (IS("glXCreatePbuffer")) {
     U width=1024,height=1024;
     for(U i=0;n && i<32;i++){
@@ -228,6 +420,10 @@ static int runtime(const char *name) {
              pathIs(a, "GL_EXT_framebuffer_object");
   else if (IS("_ZNSs4_Rep10_M_disposeERKSaIcE") ||
            IS("_ZNSs4_Rep10_M_destroyERKSaIcE")) {
+  } else if(IS("_ZNSsC1Ev")||IS("_ZNSsaSEPKc")){
+    assign(a,b,IS("_ZNSsC1Ev")?0:length(b),0);result=a;
+  } else if(IS("_ZNSsD1Ev")){
+    put(a,0);
   } else if (IS("_ZNSsC1ERKSs")) {
     put(a, get(b));
     result = a;
@@ -236,8 +432,8 @@ static int runtime(const char *name) {
     result = a;
   } else if (IS("_ZNSs6appendEjc") && b <= 4096) {
     for (U i = 0; i < b; i++)
-      *address(0xa0d2000 + i) = n;
-    assign(a, 0xa0d2000, b, 1);
+      *address((hotd?0xa7d2000:0xa0d2000) + i) = n;
+    assign(a, (hotd?0xa7d2000:0xa0d2000), b, 1);
     result = a;
   } else if (IS("_ZNSs6appendERKSs")) {
     assign(a, get(b), strsize(b), 1);
@@ -251,6 +447,14 @@ static int runtime(const char *name) {
            IS("_ZNSs6appendERKSsjj"));
     result = a;
   } else if (fileIO(name, &result)) {
+    if(IS("lseek64"))r[2]=result==~0u?~0u:0;
+  } else if(hotd && IS("__xstat")){
+    if(boot.missed<48)memcpy(boot.missing[boot.missed++],boot.path,95);
+    put(0xa7d0800,2);result=~0u;
+  } else if(hotd && (IS("fopen") || IS("open") || IS("fopen64"))){
+    if(boot.missed<48)memcpy(boot.missing[boot.missed++],boot.path,95);
+    put(0xa7d0800,2);
+    result=IS("open")?~0u:0;
   } else if (IS("fopen") || IS("open") ||
              IS("_ZNSt13basic_filebufIcSt11char_traitsIcEE4openEPKcSt13_Ios_"
                 "Openmode")) {
@@ -335,6 +539,10 @@ static int runtime(const char *name) {
   else if (IS("sprintf") || IS("vsprintf"))
     result = format(a, 1048576, b, IS("sprintf") ? sp + 12 : n);
   else if (IS("printf") || IS("fprintf") || IS("puts") || IS("fflush")) {
+    if(hotd && !IS("fflush")){
+      char *line=boot.log[boot.logCount++%48];U src=IS("fprintf")?b:a;
+      for(U i=0;i<95;i++)if(!(line[i]=*address(src+i)))break;
+    }
   } else if (IS("strncat")) {
     U end = a + length(a), i = 0;
     while (i < n && i < 1048576 && !boot.error) {
@@ -370,8 +578,8 @@ static int runtime(const char *name) {
     seed = seed * 1103515245 + 12345;
     result = seed >> 1;
   } else if (IS("glutGet"))
-    result = a == 102   ? 640
-             : a == 103 ? 480
+    result = a == 102   ? VIDEO_W
+             : a == 103 ? VIDEO_H
              : a == 700 ? boot.frames * 1000 / 60
                         : 0;
   else if (prefix(name,"SEGAAPI_")&&sound(name,&result)){}
@@ -395,18 +603,19 @@ static int runtime(const char *name) {
       ip = boot.display;
     }
     return 1;
-  } else if (IS("glutSwapBuffers") && gpu) {
+  } else if ((IS("glutSwapBuffers")||IS("glXSwapBuffers")) && gpu) {
     struct {
       U x, y, w, h, format, type;
       U *ptr;
-    } read = {0, 0, 640, 480, 0x80e1, 0x1401, raw};
+    } read = {0, 0, VIDEO_W, VIDEO_H, 0x80e1, 0x1401, raw};
     gpu(217, (uint64_t)&read, 0, 0, 0, 0);
-    for (U y = 0; y < 480; y++)
-      for (U x = 0; x < 640; x++)
-        pixels[y * 640 + x] = raw[(479 - y) * 640 + x] | 0xff000000;
+    for (U y = 0; y < VIDEO_H; y++)
+      for (U x = 0; x < VIDEO_W; x++)
+        pixels[y * VIDEO_W + x] = raw[(VIDEO_H-1 - y) * VIDEO_W + x] | 0xff000000;
+    if(IS("glXSwapBuffers"))yielded=2;
     boot.swaps++;
     boot.changed = 0;
-    for (U i = 0; i < 640 * 480; i++)
+    for (U i = 0; i < VIDEO_W * VIDEO_H; i++)
       if (pixels[i] != pixels[0])
         boot.changed++;
     if (boot.changed && !boot.visible)
@@ -474,11 +683,11 @@ static int runtime(const char *name) {
   else if (a >= 200 && a < 256 &&
            (IS("recvfrom") || IS("recv") || IS("connect"))) {
     result = ~0u;
-    put(0xa0d0800, 11);
+    put((hotd?0xa7d0800:0xa0d0800), 11);
   } else if (IS("select") && a >= 200 && a < 257)
     result = 0;
   else if (IS("inet_ntoa")) {
-    result = 0xa0d1000;
+    result = (hotd?0xa7d1000:0xa0d1000);
     U p = result;
     for (U i = 0; i < 4; i++) {
       U part = (a >> (8 * i)) & 255;
@@ -495,7 +704,7 @@ static int runtime(const char *name) {
     result = 0;
   else if ((IS("read") || IS("write") || IS("close") || IS("tcflush")) &&
            a == ~0u) {
-    put(0xa0d0800, 9);
+    put((hotd?0xa7d0800:0xa0d0800), 9);
     result = ~0u;
   } else if (IS("qsort"))
     return sortStart(a, b, n, boot.args[3]);
@@ -516,7 +725,7 @@ static int runtime(const char *name) {
                       : a == 0x501 ? "invalid value"
                       : a == 0x502 ? "invalid operation"
                                    : "OpenGL error";
-    result = 0xa0d1200;
+    result = (hotd?0xa7d1200:0xa0d1200);
     for (U i = 0;; i++)
       if (!(*address(result + i) = msg[i]))
         break;

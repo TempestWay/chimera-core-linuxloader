@@ -1,7 +1,7 @@
 // Only the two nonvolatile devices are portable between ABC projects.
 #define JSMN_STATIC
 #include "jsmn.h"
-static KEEP U testBoot;
+
 static int saveError;
 enum { EEPROM_BYTES=4352, SRAM_BYTES=180224 };
 API int GetSaveDataFileCount(void){return 2;}
@@ -47,10 +47,13 @@ static int readJson(const char *name){
   __syscall1(3,fd);
   return n>0 && n<sizeof request?parseRequest(n):0;
 }
-static int loadSettingsAndSaves(void){
+static void selectMachine(void){
   int n=readJson("settings");
   testBoot=same(stringField(n,"boot"),"test");
-  n=readJson("slots");
+  hotd=same(stringField(n,"game"),"HOTD4");
+}
+static int loadSettingsAndSaves(void){
+  int n=readJson("slots");
   if(!n)return 0;
   int a=field(n,"savedata");
   if(!a)return 1;
@@ -68,6 +71,13 @@ static int loadSettingsAndSaves(void){
     int ok=__syscall3(8,fd,0,2)==len && readAt(fd,0,nv+(i?EEPROM_BYTES:0),len);
     __syscall1(3,fd);
     if(!ok)return 0;
+  }
+  if(hotd){
+    // HOTD4 uses SBLC at +4 in each copy, unlike ABC's ABCX at +12.
+    if((seen&1) && (word(nv+4100)!=0x434c4253 || word(nv+4228)!=0x434c4253))return 0;
+    if(seen&2)for(U i=0;i<4;i++)
+      if(word(nv+EEPROM_BYTES+0xc004+384*i)!=0x434c4253)return 0;
+    return 1;
   }
   if(seen&2){
     const B *ram=nv+EEPROM_BYTES;
@@ -145,7 +155,7 @@ API uintptr_t WindowRequest(int32_t len){
     return (uintptr_t)"{\"properties\":[{\"name\":\"files\"},{\"name\":\"count\"},{\"name\":\"last\"},{\"name\":\"suggested\"}]}";
   if(same(op,"get")){
 #define ABC_SAVE_INFO "{\"properties\":{\"files\":\"eeprom.bin (4352)\\nsram.bin (180224)\",\"count\":2,\"suggested\":\"{game} {date}.zip\",\"last\":"
-    return (uintptr_t)(didExport?ABC_SAVE_INFO "\"ABC save ZIP\"}}":ABC_SAVE_INFO "\"\"}}");
+    return (uintptr_t)(didExport?ABC_SAVE_INFO "\"Save ZIP\"}}":ABC_SAVE_INFO "\"\"}}");
 #undef ABC_SAVE_INFO
   }
   const char *path=stringField(n,"file");

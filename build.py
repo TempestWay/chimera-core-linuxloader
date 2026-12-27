@@ -31,12 +31,22 @@ if crc.lower() != "0xdb9d8396" or profile not in (source/"config/gameData.c").re
     raise ValueError("Unexpected LinuxLoader game profile")
 (out/"profile.h").write_text(f"#define PROFILE_CRC {crc}u\n")
 
-# Import only the Rev B device entry points from the selected loader.
-patch=(source/"patching/patch.c").read_text(encoding="utf8").split("case "+profile+":",1)[1].split("break;",1)[0]
-hooks=dict((fn,addr) for addr,fn in re.findall(r"detourFunction\((0x[0-9a-fA-F]+), (amDongle\w+)\)",patch))
+# Match the LinuxLoader cabinet ABI to each verified executable.
+patches=(source/"patching/patch.c").read_text(encoding="utf8")
 with (out/"profile.h").open("a") as f:
-    for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
-        f.write(f"#define ABC_{fn} {hooks[fn]}u\n")
+    for prefix,game_id in (("ABC",profile),("HOTD4","THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC")):
+        patch=patches.split("case "+game_id+":",1)[1].split("break;",1)[0]
+        hooks=dict((fn,addr) for addr,fn in re.findall(r"detourFunction\((0x[0-9a-fA-F]+), (amDongle\w+)\)",patch))
+        for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
+            f.write(f"#define {prefix}_{fn} {hooks[fn]}u\n")
+
+        if prefix=="HOTD4":
+            # Import the per-revision compatibility record from the pinned loader.
+            record=re.search(r'// Patch comparison check\s+patchMemoryFromString\((0x[0-9a-fA-F]+), "([0-9a-fA-F]+)"\)',patch)
+            if not record or len(record[2])!=14:
+                raise ValueError("Unexpected HOTD4 compatibility profile")
+            f.write(f"#define HOTD4_RECORD {record[1]}u\n")
+            f.write("static const unsigned char hotd4Record[]={"+",".join(map(str,bytes.fromhex(record[2])))+"};\n")
 
 font = ImageFont.truetype("consola.ttf" if os.name=="nt" else "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 20)
 rows = []
@@ -66,20 +76,29 @@ run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static"
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax"},
-    version="0.5.9",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1080,4,4,8,32],
-    video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=640,height=480,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
+    version="0.6.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1080,4,4,8,32],
+    video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=1280,height=768,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
     settings=[dict(name="renderer",type="enum",options=["opengl-hw"],default="opengl-hw"),
               dict(name="boot",type="enum",options=["normal","test"],default="normal")],firmware=[],
     windows=[dict(id="kit.savedata",menu="kit.savedata.menu",qml="windows/kit/SaveData.qml")])
+gunButtons="Start Coin Service Test Trigger Reload Grenade".split()
+gunAxes=[dict(name="P1 Aim "+a,min=-10000,max=10000,neutral=0,header=a) for a in "XY"]
+gun=dict(name="Lightgun",buttons=["P1 "+b for b in gunButtons],axes=gunAxes,
+         mnemonics=dict(zip(gunButtons,"SCVTGRN")))
+cfg["systemNames"]["HOTD4"]="The House of the Dead 4"
+cfg["machineSetting"]="game"
+cfg["machines"]=[dict(id="ABCLIMAX",when=["ABCLIMAX"],input=cfg["input"],virtualWidth=640,virtualHeight=480),
+                 dict(id="HOTD4",when=["HOTD4"],input=gun,virtualWidth=1280,virtualHeight=768)]
+cfg["settings"].insert(0,dict(name="game",type="enum",options=["ABCLIMAX","HOTD4"],default="ABCLIMAX"))
 class Package(zipfile.ZipFile):
     def writestr(self, name, data):
         info=zipfile.ZipInfo(name)
         super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     def write(self, path, name):
         self.writestr(name,path.read_bytes())
-with Package(out/"linuxloader-059.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+with Package(out/"linuxloader-060.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(out/"core.wbx","core.wbx")
     z.write(miniz/"LICENSE","miniz.txt")
     z.writestr("waterbox.config",json.dumps(cfg))
@@ -90,7 +109,12 @@ with Package(out/"linuxloader-059.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(w/"qml/SaveData.qml","windows/kit/SaveData.qml")
     z.writestr("languages/en.json",json.dumps(dict(texts={
         **json.loads((w/"languages/en.json").read_text(encoding="utf8"))["texts"],
-        "slot.savedata":"ABC save data (optional)",
+        "slot.savedata":"Save data (optional)",
         "help.savedata":"Use the ZIP from Game > Export Save Data, or eeprom.bin and sram.bin.",
-        "slot.game":"After Burner Climax ZIP","help.game":"Select the original ZIP with abc, rom/ and shader/ at its root."})))
-    z.writestr("default_keybinds.json",json.dumps(dict(AllTrollers={"Flight":dict(zip(names,"Number1 Number5 F2 F3 Z X C Left Right Up Down A S".split()))})))
+        "slot.game":"Original game ZIP","help.game":"Select the original ZIP for After Burner Climax or The House of the Dead 4."})))
+    bindings=dict(AllTrollers={
+        "Flight":dict(zip(names,"Number1 Number5 F2 F3 Z X C Left Right Up Down A S".split())),
+        "Lightgun":dict(zip(gun["buttons"],["Number1","Number5","F2","F3","WMouse L","WMouse R","WMouse M, G"]))},
+        AllTrollersAnalog={"Lightgun":{a["name"]:dict(Value="WMouse "+a["header"],Mult=1,Deadzone=0,
+            ButtonBindPositive=None,ButtonBindNegative=None) for a in gunAxes}})
+    z.writestr("default_keybinds.json",json.dumps(bindings))
