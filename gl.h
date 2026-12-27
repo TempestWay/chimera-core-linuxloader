@@ -160,14 +160,6 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(ghost && boot.frames>=145 && (op==168 || op==170 || op==899 || op==152 || op==160)){
-    boot.glOp=op;
-    boot.glArg=boot.ret;
-    uint64_t value=gpu(op,ptr,b,c,d,e);
-    gpu(272,0,0,0,0,0);
-    boot.glOp=0;
-    return value;
-  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
@@ -708,6 +700,9 @@ arraysAndDraw:
       return 1;
     }
   }
+  // GSE mixes VBO-backed attributes and client data. Use a bounded copy
+  // of its element stream both for sizing client arrays and for the draw.
+  static U indices[65536];
   if(gunGame && (pointerOp==170||same(name,"glDrawArrays"))){
     U high=0;
     if(!pointerOp){
@@ -722,24 +717,27 @@ arraysAndDraw:
         U v=get(src+i*size)&(size==1?255:size==2?65535:~0u);if(v>high)high=v;
       }
     }
-    U scanned=0;
+    if(pointerOp && indexBuffer && ghost){
+      U type=get(sp+12),width=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
+      U offset=get(sp+16),capacity=0;
+      if(!b)return 1;
+      if(!width || b>sizeof indices/width)return 0;
+      struct {U target,pname;U *value;} query={0x8893,0x8764,&capacity};
+      checkedGL(385,(uint64_t)&query,0,0,0,0);
+      if(offset>capacity || b*width>capacity-offset){
+        boot.glArg=capacity;boot.glRet=indexBuffer;return 0;
+      }
+      struct {U target;uint64_t offset,size;U *dst;} read={0x8893,offset,b*width,indices};
+      checkedGL(387,(uint64_t)&read,0,0,0,0);
+      for(U j=0;j<b;j++){
+        U value=width==4?indices[j]:width==2?((uint16_t*)indices)[j]:((B*)indices)[j];
+        if(value>high)high=value;
+      }
+    }
     for(U i=0;i<29;i++){
       Client*t=arrays+i;if(!t->base)continue;
       if(ghost && !(ghostClients&(1u<<i)))continue;
-      if(pointerOp&&indexBuffer && !scanned){
-        if(!ghost)return 0;
-        // Mixed element-buffer indices and guest client arrays.
-        U type=get(sp+12),width=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
-        static U indices[65536];
-        if(!width || b>sizeof indices/width)return 0;
-        struct {U target;uint64_t offset,size;U *dst;} read={0x8893,get(sp+16),b*width,indices};
-        checkedGL(387,(uint64_t)&read,0,0,0,0);
-        for(U j=0;j<b;j++){
-          U value=width==4?indices[j]:width==2?((uint16_t*)indices)[j]:((B*)indices)[j];
-          if(value>high)high=value;
-        }
-        scanned=1;
-      }
+      if(pointerOp&&indexBuffer&&!ghost)return 0;
       uint64_t len=(uint64_t)high*t->step+t->width;
       if(len>sizeof image||!glSpan(t->base,len))return 0;
       if(!t->vbo){
@@ -761,6 +759,15 @@ arraysAndDraw:
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
     U offset = get(sp + 4 + count * 4);
+    if(ghost && pointerOp==170 && indexBuffer){
+      U bind[]={0x8893,0};
+      checkedGL(104,(uint64_t)bind,0,0,0,0);
+      struct {U mode,n,type;U *data;} draw={a,b,get(sp+12),indices};
+      checkedGL(170,(uint64_t)&draw,0,0,0,0);
+      bind[1]=indexBuffer;
+      checkedGL(104,(uint64_t)bind,0,0,0,0);
+      glCalls++;return 1;
+    }
     if(pointerOp==170 && !indexBuffer){
       U type=get(sp+12),size=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
       if(!size||!b||b>1048576||!glSpan(offset,b*size))return 0;
