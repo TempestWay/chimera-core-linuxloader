@@ -189,7 +189,29 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-static U texUnit,ghostClients;
+static U texUnit,ghostClients,ghostReady,ghostEnabled;
+// The guest can enable an array before supplying its pointer. Never
+// submit an enabled null client pointer to the host compatibility driver.
+static void syncGhostArrays(void){
+  static const U keys[]={0x8074,0x8075,0x8076,0x845e,0x8457};
+  U next=ghostClients&ghostReady;
+  U diff=next^ghostEnabled;
+  if(!diff)return;
+  for(U i=0;i<29;i++)if(diff&(1u<<i)){
+    U key=i<5?keys[i]:i<13?0x8078:i-13;
+    U on=next&(1u<<i);
+    if(i>=5&&i<13){
+      U unit=0x84c0+i-5;
+      checkedGL(1126,(uint64_t)&unit,0,0,0,0);
+    }
+    checkedGL(i<13?(on?1115:1113):(on?173:166),(uint64_t)&key,0,0,0,0);
+  }
+  if(diff&0x1fe0){
+    U unit=0x84c0+texUnit;
+    checkedGL(1126,(uint64_t)&unit,0,0,0,0);
+  }
+  ghostEnabled=next;
+}
 // Resolve common calls before scanning the general runtime and GL tables.
 // boot.args holds five i386 words. Other layouts still need marshalling.
 static int fastGL(const char *name,U *result){
@@ -271,6 +293,8 @@ static int fastGL(const char *name,U *result){
     if(i<29){
       if(op==1113||op==166)ghostClients&=~(1u<<i);
       else ghostClients|=1u<<i;
+      *result=0;
+      return 1;
     }
   }
   *result=checkedGL(op,(uint64_t)boot.args,0,0,0,0);
@@ -647,6 +671,10 @@ arraysAndDraw:
     U id=pointerOp==1125?0:pointerOp==1120?1:pointerOp==1112?2:pointerOp==1184?3:
          pointerOp==1163?4:pointerOp==1124?5+texUnit:13+a;
     Client *t=arrays+id;t->base=0;
+    if(ghost){
+      if(vertexBuffer)ghostReady|=1u<<id;
+      else ghostReady&=~(1u<<id);
+    }
     if(!vertexBuffer){
       U n=pointerOp==266?5:(pointerOp==1120||pointerOp==1163)?2:3;
       U p=get(sp+4+4*n);
@@ -659,6 +687,7 @@ arraysAndDraw:
       if(!size||!components||components>4||stride>65536||!glSpan(p,components*size))return 0;
       t->base=p;t->width=components*size;t->step=stride?stride:t->width;t->op=pointerOp;t->unit=texUnit;
       for(U i=0;i<n;i++)((U*)t->layout)[i]=get(sp+4+i*4);
+      if(ghost)ghostReady|=1u<<id;
       if(id==0||id==13){clientBase=0;arrayConfigured=1;}
       return 1;
     }
@@ -711,6 +740,7 @@ arraysAndDraw:
       if(t->op==1124)checkedGL(1126,(uint64_t)&unit,0,0,0,0);
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
+    if(ghost)syncGhostArrays();
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
