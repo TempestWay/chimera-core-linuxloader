@@ -44,7 +44,7 @@ static U disp(void) { return (U)(int8_t)byte(); }
 #include "math32.h"
 #include "runtime.h"
 static U idFlag;
-static struct {U base,count,stride,ctor,allocation,release;} vecStack[16];
+static struct {U base,count,stride,ctor,allocation,release,source;} vecStack[16];
 static U vecDepth;
 static void nextCtor(void){
   U i=vecDepth-1;
@@ -54,6 +54,10 @@ static void nextCtor(void){
     vecDepth--;
     ip=pop();
     return;
+  }
+  if(vecStack[i].source){
+    push(vecStack[i].source);
+    vecStack[i].source+=vecStack[i].stride;
   }
   push(vecStack[i].base);
   push(0xffffffa8);
@@ -76,7 +80,7 @@ static void imported(U slot) {
     boot.init = get(sp + 16);
     push(0xfffffff0);
     ip = boot.init;
-  } else if (same(boot.symbol,"__cxa_vec_ctor")||same(boot.symbol,"__cxa_vec_new")||
+  } else if (same(boot.symbol,"__cxa_vec_cctor")||same(boot.symbol,"__cxa_vec_ctor")||same(boot.symbol,"__cxa_vec_new")||
              same(boot.symbol,"__cxa_vec_dtor")||same(boot.symbol,"__cxa_vec_delete")){
     if(vecDepth==16){boot.error=4;return;}
     U i=vecDepth++;
@@ -84,7 +88,14 @@ static void imported(U slot) {
     vecStack[i].count=boot.args[3]?boot.args[1]:0;
     vecStack[i].stride=boot.args[2];
     vecStack[i].ctor=boot.args[3];
-    vecStack[i].allocation=vecStack[i].release=0;
+    vecStack[i].allocation=vecStack[i].release=vecStack[i].source=0;
+    if(same(boot.symbol,"__cxa_vec_cctor")){
+      vecStack[i].source=boot.args[1];
+      vecStack[i].count=boot.args[4]?boot.args[2]:0;
+      vecStack[i].stride=boot.args[3];
+      vecStack[i].ctor=boot.args[4];
+      if(!vecStack[i].source && vecStack[i].count){boot.error=1;return;}
+    }
     if(same(boot.symbol,"__cxa_vec_delete")||same(boot.symbol,"__cxa_vec_dtor")){
       U ptr=boot.args[0],n=boot.args[1],stride=boot.args[2];
       if(same(boot.symbol,"__cxa_vec_delete")){
@@ -165,7 +176,7 @@ static void imported(U slot) {
 static void step(void) {
   ip = boot.pc;
   if(ip-PROC_BASE<glCount){imported(ip);boot.pc=ip;return;}
-  if(ip==0xffffffa8){if(!vecDepth){boot.error=1;return;}sp+=4;nextCtor();boot.pc=ip;return;}
+  if(ip==0xffffffa8){if(!vecDepth){boot.error=1;return;}sp+=vecStack[vecDepth-1].source?8:4;nextCtor();boot.pc=ip;return;}
   if (ip == 0xffffffac) {
     sortNext(1);
     boot.pc = ip;
