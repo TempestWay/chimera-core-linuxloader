@@ -354,6 +354,7 @@ static int graphics(const char *name, U *result) {
     }
     sp=old;return ok&&!boot.error;
   }
+  if(ghost && same(name,"glPointParameterfARB"))name="glPointParameterf";
   if(same(name,"glActiveTextureARB"))name="glActiveTexture";
   if(same(name,"glSecondaryColor3fvEXT"))name="glSecondaryColor3fv";
   if(same(name,"glMultiTexCoord2fvARB"))name="glMultiTexCoord2fv";
