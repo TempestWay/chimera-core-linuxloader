@@ -23,7 +23,7 @@ static void panel(void) {
   for (U i = 0; i < VIDEO_W * VIDEO_H; i++)
     pixels[i] = i < VIDEO_W * 6 ? 0xff62dfc1 : 0xff101c2a;
   text(44, 35, "LINDBERGH  /  BOOT DIAGNOSTICS", 0xff62dfc1);
-  text(44, 78, rambo?"Rambo (1.0)":gunGame?"The House of the Dead 4":"After Burner Climax   Rev B", 0xffffffff);
+  text(44, 78, ghost?"Ghost Squad Evolution":rambo?"Rambo (1.0)":gunGame?"The House of the Dead 4":"After Burner Climax   Rev B", 0xffffffff);
   value(139, "LinuxLoader CRC", boot.crc);
   value(174, "ELF entry", boot.entry);
   value(209, "PLT imports", boot.imports);

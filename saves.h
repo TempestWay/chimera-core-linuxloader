@@ -51,7 +51,8 @@ static void selectMachine(void){
   int n=readJson("settings");
   testBoot=same(stringField(n,"boot"),"test");
   rambo=same(stringField(n,"game"),"RAMBO");
-  gunGame=rambo || same(stringField(n,"game"),"HOTD4");
+  ghost=same(stringField(n,"game"),"GSEVO");
+  gunGame=ghost || rambo || same(stringField(n,"game"),"HOTD4");
 }
 static int loadSettingsAndSaves(void){
   int n=readJson("slots");
@@ -73,10 +74,20 @@ static int loadSettingsAndSaves(void){
     __syscall1(3,fd);
     if(!ok)return 0;
   }
+  if(ghost){
+    for(U i=0;i<2;i++){
+      B *cfg=nv+4096+128*i,*ram=nv+EEPROM_BYTES+0xc000+65536*i;
+      if((seen&1) && (word(cfg+4)!=0x4a4a4253 || word(cfg+8)!=0x00303030 ||
+         word(cfg+12)!=1000 || word(cfg)!=~crc32(cfg+4,124)))return 0;
+      if((seen&2) && (word(ram+4)!=0x4a4a4253 || word(ram+12)!=0x58334356))return 0;
+    }
+    return 1;
+  }
   if(gunGame){
     // Observed in original exports at +4 of each copy (SBJJ / SBLC).
     U gameId=rambo?0x4a4a4253:0x434c4253;
     if((seen&1) && (word(nv+4100)!=gameId || word(nv+4228)!=gameId))return 0;
+    if(rambo && (seen&1) && word(nv+4104)!=0)return 0;
     if(seen&2)for(U i=0;i<4;i++)
       if(word(nv+EEPROM_BYTES+0xc004+384*i)!=gameId)return 0;
     return 1;

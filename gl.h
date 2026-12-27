@@ -189,7 +189,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-static U texUnit;
+static U texUnit,ghostClients;
 // Resolve common calls before scanning the general runtime and GL tables.
 // boot.args holds five i386 words. Other layouts still need marshalling.
 static int fastGL(const char *name,U *result){
@@ -264,6 +264,15 @@ static int fastGL(const char *name,U *result){
     case 'G':if(same(name,"glGetError"))op=188;break;
   }
   if(!op)return 0;
+  if(ghost && (op==1113||op==1115||op==166||op==173)){
+    U key=boot.args[0];
+    U i=(op==166||op==173)?13+key:key==0x8074?0:key==0x8075?1:
+      key==0x8076?2:key==0x845e?3:key==0x8457?4:key==0x8078?5+texUnit:31;
+    if(i<29){
+      if(op==1113||op==166)ghostClients&=~(1u<<i);
+      else ghostClients|=1u<<i;
+    }
+  }
   *result=checkedGL(op,(uint64_t)boot.args,0,0,0,0);
   glCalls++;
   return 1;
@@ -413,8 +422,8 @@ static int graphics(const char *name, U *result) {
     if (p && (span > sizeof image || p - BASE > sizeof image - span)) {
       // ABC's depth-of-field filter builds an RGBA8 lookup row on the
       // i386 stack. One row has no inter-row padding. Check the whole row.
-      if (compressed || sub || h != 1 || w == 0 || args.v[6] != 0x1908 ||
-          args.v[7] != 0x1401 || p - STACK > sizeof stack - w * 4)
+      if (compressed || sub || h != 1 || w == 0 || (args.v[6] != 0x1908 && args.v[6] != 0x1907) ||
+          args.v[7] != 0x1401 || p - STACK > sizeof stack - w * (args.v[6]==0x1907?3:4))
         return 0;
     }
     args.ptr = p ? address(p) : 0;
@@ -454,6 +463,10 @@ static int graphics(const char *name, U *result) {
                  {"glVertex4fv", 1105, 0},
                  {"glTexEnvfv", 1075, 2},
                  {"glVertexAttrib4fv", 289, 1},
+                 {"glGetTexEnvfv",932,2},{"glGetTexEnviv",933,2},
+                 {"glGetTexParameteriv",444,2},{"glGetTexParameterfv",441,2},
+                 {"glGetQueryObjectuiv",275,2},{"glGetProgramivARB",1253,2},
+                 {"glUniform1fvARB",285,2},{"glUniform1ivARB",286,2},
                  {"glTexParameterfv", 229, 2},
                  {"glLoadTransposeMatrixf", 1128, 0},
                  {"glLoadMatrixf", 960, 0},
@@ -480,6 +493,11 @@ static int graphics(const char *name, U *result) {
     if (same(name, vectors[i].name)) {
       U count = vectors[i].argc, p = get(sp + 4 + 4 * count),
         span = vectors[i].op == 1267 ? get(sp + 12) : 64;
+      if(vectors[i].op==285 || vectors[i].op==286){
+        if(!b)return 1;
+        if(b>16384)return 0;
+        span=4*b;
+      }
       if(vectors[i].op>=242 && vectors[i].op<=262){
         if(!b)return 1;
         if(b>16384)return 0;
@@ -550,6 +568,27 @@ static int graphics(const char *name, U *result) {
     } args = {a, b, ptr ? address(ptr) : 0, get(sp + 16)};
     gpu(121, (uint64_t)&args, 0, 0, 0, 0);
     glCalls++;
+    return 1;
+  }
+  // GSE streams vertices through a write-only ARB mapping. Keep the
+  // mapping in guest memory so a state never contains a driver pointer.
+  static U mapped, mappedSize;
+  if(ghost && a==0x8892 && same(name,"glMapBufferARB")){
+    if(mapped || b!=0x88b9)return 0;
+    struct {U target, pname; U *value;} query={a,0x8764,&mappedSize};
+    mappedSize=0;
+    checkedGL(385,(uint64_t)&query,0,0,0,0);
+    if(!mappedSize || mappedSize>64*1024*1024)return 0;
+    *result=mapped=allocateBlock(mappedSize);
+    return mapped!=0;
+  }
+  if(ghost && a==0x8892 && same(name,"glUnmapBufferARB")){
+    if(!mapped)return 0;
+    struct {U target; uint64_t offset,size; B *data;} upload={a,0,mappedSize,address(mapped)};
+    checkedGL(124,(uint64_t)&upload,0,0,0,0);
+    releaseBlock(mapped);
+    mapped=0;
+    *result=1;
     return 1;
   }
   // Accept offsets into buffer objects only, never raw client pointers.
@@ -638,9 +677,24 @@ arraysAndDraw:
         U v=get(src+i*size)&(size==1?255:size==2?65535:~0u);if(v>high)high=v;
       }
     }
+    U scanned=0;
     for(U i=0;i<29;i++){
       Client*t=arrays+i;if(!t->base)continue;
-      if(pointerOp&&indexBuffer)return 0;
+      if(ghost && !(ghostClients&(1u<<i)))continue;
+      if(pointerOp&&indexBuffer && !scanned){
+        if(!ghost)return 0;
+        // Mixed element-buffer indices and guest client arrays.
+        U type=get(sp+12),width=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
+        static U indices[65536];
+        if(!width || b>sizeof indices/width)return 0;
+        struct {U target;uint64_t offset,size;U *dst;} read={0x8893,get(sp+16),b*width,indices};
+        checkedGL(387,(uint64_t)&read,0,0,0,0);
+        for(U j=0;j<b;j++){
+          U value=width==4?indices[j]:width==2?((uint16_t*)indices)[j]:((B*)indices)[j];
+          if(value>high)high=value;
+        }
+        scanned=1;
+      }
       uint64_t len=(uint64_t)high*t->step+t->width;
       if(len>sizeof image||!glSpan(t->base,len))return 0;
       if(!t->vbo){
@@ -738,6 +792,7 @@ arraysAndDraw:
     if (code)
       len = 64;
     else {
+      if (same(name, "glGenQueries"))code=183;
       if (same(name, "glGenTextures"))
         code = 186;
       if (same(name, "glGenFramebuffersEXT"))

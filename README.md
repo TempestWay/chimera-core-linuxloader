@@ -8,8 +8,15 @@ Não ofereço suporte nem me responsabilizo pelo uso do código.
 ## Games:
 
 - After Burner Climax (1.0 Rev. A) (2006-06-19) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
-- The House of the Dead 4 (2.0 Rev A) (2005-10-21) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
+- Ghost Squad Evolution (1.0 Rev A) (2007-02-14) [Sega Lindbergh Red] [TP]
 - Rambo (1.0) (2008-07-25) (USA) [Sega Lindbergh Red EX] [TP]
+- The House of the Dead 4 (2.0 Rev A) (2005-10-21) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
+
+## Ghost Squad Evolution
+
+Selecione **Games → LinuxLoader → Ghost Squad Evolution (1.0 Rev A)**. Abra o ZIP original com a pasta `vsg_l` na raiz. O core usa 640 × 480 e lê os arquivos em memória.
+
+Use o mouse para mirar. O botão esquerdo dispara, o direito recarrega e o do meio ou G aciona o botão de ação. Use C para Change, 5 para ficha, 1 para Start, F2 para Service e F3 para Test.
 
 ## Rambo
 
@@ -21,7 +28,7 @@ Para ajustar a dificuldade, crie um projeto com **Boot → Test**. Use F2 para n
 
 ## The House of the Dead 4
 
-No Chimera, selecione **Games → LinuxLoader 0.7.0 → The House of the Dead 4** e abra o ZIP original sem extrair. O core usa 1280 × 768.
+No Chimera, selecione **Games → LinuxLoader 0.8.0 → The House of the Dead 4** e abra o ZIP original sem extrair. O core usa 1280 × 768.
 
 Para o jogador 1, mova o mouse para mirar. O botão esquerdo dispara, o direito recarrega e o do meio ou a tecla G lança uma granada. Use 5 para inserir uma ficha e 1 para iniciar ou pular cenas.
 

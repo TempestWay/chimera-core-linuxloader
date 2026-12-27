@@ -100,8 +100,9 @@ static int fileIO(const char *name, U *result) {
       U i=0;
       while(root[i] && root[i]==path[i])i++;
       if(!root[i])path+=i;
-      char local[132]="elf/";
-      for(i=0;i<127 && path[i];i++)local[4+i]=path[i];
+      char local[136]="elf/";
+      if(ghost)memcpy(local,"vsg_l/",6);
+      for(i=0;i<127 && path[i];i++)local[(ghost?6:4)+i]=path[i];
       id=lookupEntry(local);
     }
     U len=0;
@@ -141,7 +142,7 @@ static int fileIO(const char *name, U *result) {
     }
     return 0;
   }
-  if(rambo && same(name,"fgets"))handle=n;
+  if((rambo||ghost) && same(name,"fgets"))handle=n;
   if(handle<100 || handle>=100+FILE_COUNT || !handles[handle-100].id)return 0;
   U j=handle-100, pos=handles[j].pos;
   File *f=&handles[j];
@@ -151,7 +152,7 @@ static int fileIO(const char *name, U *result) {
     *result=n;
   else if (f->id==MAX_ENTRIES+4 && same(name,"fsync"))
     *result=0;
-  else if(rambo && same(name,"fgets")){
+  else if((rambo||ghost) && same(name,"fgets")){
     if(!b || pos>=f->size)return 1;
     U count=f->size-pos;
     if(count>=b)count=b-1;

@@ -39,7 +39,8 @@ static void releaseBlock(U ptr){
 }
 static U allocateBlock(U len){
   if(len>sizeof image)goto exhausted;
-  U cap=((len?len:1)+15)&~15u;
+  U align=ghost?31u:15u;
+  U cap=((len?len:1)+align)&~align;
   if(rambo){
     U bin=sizeBin(cap),prev=0;
     for(U link=bins[bin];link && link<=blockCount;){
@@ -55,7 +56,7 @@ static U allocateBlock(U len){
       }
       prev=link;link=next;
     }
-    U start=(heap+15)&~15u;
+    U start=(heap+align)&~align;
     if(start-BASE>sizeof image-cap || blockCount>=RAMBO_BLOCKS)goto exhausted;
     blocks[blockCount++]=(Extent){start,cap,len?len:1};
     heap=start+cap;
@@ -64,7 +65,7 @@ static U allocateBlock(U len){
   U i=firstFree;
   while(i<blockCount&&(blocks[i].used||blocks[i].capacity<cap))i++;
   if(i==blockCount){
-    U start=(heap+15)&~15u;
+    U start=(heap+align)&~align;
     if(start-BASE>sizeof image-cap||blockCount>=131072)goto exhausted;
     blocks[blockCount++]=(Extent){start,cap,0};
     heap=start+cap;

@@ -11,6 +11,7 @@ on:
       - 'hotd4_project.py'
       - 'verify_hotd4.py'
       - 'verify_rambo.py'
+      - 'verify_ghost.py'
       - 'originals.py'
       - 'route_check.py'
       - 'ci/**'
@@ -54,7 +55,7 @@ jobs:
           python -m pip install Pillow
           python build.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -m py_compile originals.py abc_project.py hotd4_project.py verify_hotd4.py verify_rambo.py bench_hotd4.py route_check.py verify_originals.py
+          python -m py_compile originals.py abc_project.py hotd4_project.py verify_hotd4.py verify_rambo.py verify_ghost.py bench_hotd4.py route_check.py verify_originals.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python ci/check.py
       - uses: actions/upload-artifact@v4

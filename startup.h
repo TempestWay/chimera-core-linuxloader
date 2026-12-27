@@ -183,6 +183,22 @@ static void imported(U slot) {
 static void step(void) {
   ip = boot.pc;
   if(ip>=PROC_BASE){
+    if(ghost && ip>=0xffffff50 && ip<=0xffffff5c){
+      if(ip==0xffffff50){
+        gsCallback=get(sp+4);gsContext=get(sp+8);
+      }else if(ip==0xffffff58){
+        gsCallback=gsContext=0;
+      }else if(ip==0xffffff5c){
+        sp+=16;gsPending=1;
+      }else if(ip==0xffffff54 && gsCallback && gsMixFrame!=boot.frames){
+        gsMixFrame=boot.frames;
+        put(GS_PLANES,GS_LEFT);put(GS_PLANES+4,GS_RIGHT);
+        memset(address(GS_LEFT),0,8192);
+        push(800);push(GS_PLANES);push(2);push(gsContext);push(0xffffff5c);
+        boot.pc=gsCallback;return;
+      }
+      r[0]=0;boot.pc=pop();return;
+    }
     if(ip-PROC_BASE<glCount){imported(ip);boot.pc=ip;return;}
     if(ip==0xffffffa8){if(!vecDepth){boot.error=1;return;}sp+=vecStack[vecDepth-1].source?8:4;nextCtor();boot.pc=ip;return;}
     if (ip == 0xffffffac) {
@@ -239,10 +255,10 @@ static void step(void) {
       boot.pc=pop();return;
     }
   }
-  U init=rambo?RAMBO_amDongleInit:gunGame?HOTD4_amDongleInit:ABC_amDongleInit;
-  U update=rambo?RAMBO_amDongleUpdate:gunGame?HOTD4_amDongleUpdate:ABC_amDongleUpdate;
-  U available=rambo?RAMBO_amDongleIsAvailable:gunGame?HOTD4_amDongleIsAvailable:ABC_amDongleIsAvailable;
-  if(!(gunGame && !rambo && testBoot) && (ip==init || ip==update || ip==available)){
+  U init=ghost?GSEVO_amDongleInit:rambo?RAMBO_amDongleInit:gunGame?HOTD4_amDongleInit:ABC_amDongleInit;
+  U update=ghost?GSEVO_amDongleUpdate:rambo?RAMBO_amDongleUpdate:gunGame?HOTD4_amDongleUpdate:ABC_amDongleUpdate;
+  U available=ghost?GSEVO_amDongleIsAvailable:rambo?RAMBO_amDongleIsAvailable:gunGame?HOTD4_amDongleIsAvailable:ABC_amDongleIsAvailable;
+  if(!(gunGame && !rambo && !ghost && testBoot) && (ip==init || ip==update || ip==available)){
     r[0]=ip==available;
     boot.pc = pop();
     return;
@@ -286,7 +302,7 @@ static void step(void) {
     switch (op) {
     case 0xcd:
       // i386 gettid, scoped to the emulated scheduler.
-      if(rambo && byte()==0x80 && r[0]==224)r[0]=current+1;
+      if((rambo||ghost) && byte()==0x80 && r[0]==224)r[0]=current+1;
       else boot.error=2;
       break;
     case 0x68:

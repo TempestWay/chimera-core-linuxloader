@@ -6,6 +6,11 @@ typedef struct {
  U volume[2],dest[2][8],level[2][8],routed[2];
 } Voice;
 static Voice voices[128];
+// Ghost Squad's snd_util interface exposes a planar float callback.
+// The guest renders its own PCM into reserved memory on its normal sound tick.
+enum { GS_PLANES=0xaed0000, GS_LEFT=0xaed1000, GS_RIGHT=0xaed2000 };
+static U gsCallback,gsContext,gsPending,gsMixFrame;
+#include "ghost_al.h"
 static void mixFrame(void){
  int mix[1600]={0},stereo=0;
  for(U i=0;i<128;i++){
@@ -17,6 +22,16 @@ static void mixFrame(void){
   U end=v->loop&&v->last&&v->last<v->end?v->last:v->end;
   U first=v->first<end?v->first:0;
   if(end-first<stride)continue;
+  // Rambo sets the hardware synth attenuation in centibels, separately
+  // from the channel volume and send levels. Preserve its playback clock.
+  int atten=(int)v->synth[0];
+  if(atten>0){
+    boot.attenFrames++;
+    if(atten>=1000)boot.mutedFrames++;
+    else if((U)atten>boot.maxAtten)boot.maxAtten=atten;
+  }
+  if(atten< -120)atten=-120;
+  double levelScale=atten>=1000?0.0:atten?exponential(-0.011512925464970229*atten):1.0;
   int gain[2][2]={{0}};
   for(U c=0;c<v->channels;c++){
    if(!v->routed[c]){
@@ -29,7 +44,7 @@ static void mixFrame(void){
     else if(dest==4||dest==5)gain[c][dest-4]+=level/2;
    }
    for(int k=0;k<2;k++)
-    gain[c][k]=((uint64_t)gain[c][k]*(v->volume[c]>>16))>>16;
+    gain[c][k]=(int)((((uint64_t)gain[c][k]*(v->volume[c]>>16))>>16)*levelScale);
   }
   for(U t=0;t<800;t++){
    if(v->pos>end-stride){
@@ -50,6 +65,14 @@ static void mixFrame(void){
   }
   stereo+=audible;
  }
+ if(ghost && gsPending){
+  for(U i=0;i<800;i++)for(U c=0;c<2;c++){
+    float x=fl(get((c?GS_RIGHT:GS_LEFT)+i*4));
+    if(x==x)mix[2*i+c]=(int)((x>1?1:x< -1?-1:x)*65534);
+  }
+  gsPending=0;
+ }
+ if(ghost)gsMix(mix);
  U peak=0;
  for(int i=0;i<1600;i++){
   int x=mix[i]/4; // leave headroom for concurrent BGM, speech and effects
@@ -83,10 +106,15 @@ static int sound(const char *name,U *result) {
   v->data=get(a+32);
   put(a+28,0);put(boot.args[3],i+1);return 1;
  }
+ if(same(name,"SEGAAPI_SetChannelVolume"))boot.volumeCalls++;
  if(!a||a>128||!voices[a-1].size)return 0;
  Voice *v=voices+a-1;
  if(rambo && same(name,"SEGAAPI_GetSynthParam") && b<32){*result=v->synth[b];return 1;}
- if(rambo && same(name,"SEGAAPI_SetSynthParam") && b<32){v->synth[b]=boot.args[2];return 1;}
+ if(same(name,"SEGAAPI_SetSynthParam") && b<32){
+  if(!b)boot.attenCalls++;
+  if(b==1){boot.pitchCalls++;if(boot.args[2])boot.pitchNonzero++;}
+  v->synth[b]=boot.args[2];return 1;
+ }
  int setup=same(name,"SEGAAPI_PlayWithSetup");
  if(rambo && (setup || same(name,"SEGAAPI_SetSynthParamMultiple"))){
   U count=setup?get(sp+32):b,p=setup?get(sp+36):boot.args[2];

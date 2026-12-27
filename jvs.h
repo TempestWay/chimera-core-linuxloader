@@ -51,6 +51,11 @@ static int jvs(U p) {
     case 0x14: {
       const B features[] = {1, 2, 13, 0,    2, 2, 0, 0, 3,
                             8, 8, 0,  0x12, 6, 0, 0, 0};
+      const B type3[] = {1,2,14,0,2,2,0,0,3,8,10,0,0x12,20,0,0,0};
+      if(rambo){
+        for(U j=0;j<sizeof type3;j++)out[w++]=type3[j];
+        break;
+      }
       for (U j = 0; j < sizeof features; j++)
         out[w++] = features[j];
       break;
@@ -69,7 +74,7 @@ static int jvs(U p) {
           out[w++] = j        ? 0
                      : k == 0 ? ((keys & 1) << 7) | ((keys & 4) << 4) |
                                     ((keys & 16) >> 3) | ((keys & 32) >> 5)
-                     : k == 1 ? (keys & 64) << 1
+                     : k == 1 ? ((keys & 64) << 1) | (ghost?(keys & 128)>>1:0)
                               : 0;
       break;
     }
@@ -88,6 +93,20 @@ static int jvs(U p) {
       if (count > 8)
         return 0;
       for (U j = 0; j < count; j++) {
+        if(rambo && j<2){
+          // Type 3 JVS has ten significant bits, left aligned in a 16-bit word.
+          // Factory P1 calibration points from Controller Adjustment.
+          // The edge targets are 32 pixels inside the native viewport.
+          // Keep this transfer fixed so user calibration is applied once by the game.
+          int pos=aim[j],half=j?384:680,center=j?136:124;
+          int extent=j?(pos<0?100:101):(pos<0?104:106);
+          int scale=(half-32)*10000;
+          int64_t delta=(int64_t)pos*half*extent*4;
+          int raw=center*4+(delta+(pos<0?-scale/2:scale/2))/scale;
+          U value=(raw<0?0:raw>1023?1023:raw)<<6;
+          out[w++]=value>>8;out[w++]=value;
+          continue;
+        }
         U v = 128;
         if(gunGame){
           if(j<2)v=((aim[j]+10000)*255+10000)/20000;
