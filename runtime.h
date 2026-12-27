@@ -31,7 +31,9 @@ static int runtime(const char *name) {
   static U completed[12],mainWait;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
-  if(rambo && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
+    if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
+  }else if(rambo && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);

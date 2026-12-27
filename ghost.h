@@ -57,3 +57,51 @@ static int loadGhostSound(void){
   }
   return guestLibLoaded=1;
 }
+
+// The stage captions are a second, raw DEFLATE stream inside the game
+// archive. Keep each stream's dictionary in the state, separate from ZIP I/O.
+typedef struct {
+  tinfl_decompressor decoder;
+  B dictionary[32768];
+  U owner,head,pending,finished;
+} GsInflate;
+static GsInflate gsInflate[4];
+static int gsZlib(U strm,U arg,int init,int end,U *result){
+  if(!glSpan(strm,56))return 0;
+  U i=0;
+  if(init){
+    if(arg!=(U)-15 || boot.args[3]!=56)return 0;
+    while(i<4 && gsInflate[i].owner)i++;
+    if(i==4)return 0;
+    GsInflate *z=gsInflate+i;
+    memset(z,0,sizeof *z);tinfl_init(&z->decoder);z->owner=strm;
+    put(strm+8,0);put(strm+20,0);put(strm+24,0);put(strm+28,i+1);
+    return 1;
+  }
+  i=get(strm+28)-1;
+  if(i>=4 || gsInflate[i].owner!=strm)return 0;
+  GsInflate *z=gsInflate+i;
+  if(end){z->owner=0;put(strm+28,0);return 1;}
+  U src=get(strm),avail=get(strm+4),dst=get(strm+12),room=get(strm+16);
+  if((avail&&!glSpan(src,avail)) || (room&&!glSpan(dst,room)))return 0;
+  U used=0,made=0;
+  while(made<room){
+    if(!z->pending){
+      if(z->finished)break;
+      if(used==avail && arg!=4)break;
+      size_t in=avail-used,out=sizeof z->dictionary-z->head;
+      tinfl_status status=tinfl_decompress(&z->decoder,in?address(src+used):z->dictionary,&in,
+          z->dictionary,z->dictionary+z->head,&out,arg==4?0:TINFL_FLAG_HAS_MORE_INPUT);
+      used+=in;z->pending=out;z->finished=status==TINFL_STATUS_DONE;
+      if(status<0){*result=(U)-3;return 1;}
+      if(!out)break;
+    }
+    U n=z->pending<room-made?z->pending:room-made;
+    memcpy(address(dst+made),z->dictionary+z->head,n);
+    made+=n;z->pending-=n;z->head=(z->head+n)&32767;
+  }
+  put(strm,src+used);put(strm+4,avail-used);put(strm+8,get(strm+8)+used);
+  put(strm+12,dst+made);put(strm+16,room-made);put(strm+20,get(strm+20)+made);
+  *result=z->finished&&!z->pending?1:(!used&&!made)||(arg==4)?(U)-5:0;
+  return 1;
+}
