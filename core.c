@@ -16,6 +16,9 @@ enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbfe00000 };
 #define KEEP __attribute__((section(".bss.replay")))
 static KEEP B file[SIZE + 1];
 static B image[896 << 20], stack[1048576];
+// GSE builds large mesh index lists on its loading thread. Reserve
+// independent downward-growing stacks below the GSE heap.
+enum { GS_STACK_BASE=0x0b000000, GS_STACK_SIZE=2<<20, GS_WORKERS=11 };
 static KEEP U gunGame, rambo, ghost, testBoot;
 static int aim[2];
 #define VIDEO_W (ghost?640u:rambo?1360u:gunGame?1280u:640u)
@@ -220,7 +223,7 @@ API void _start(void) {}
 static int startGame(void) {
   if (!mapElf())
     return 0;
-  if(gunGame)heap=ghost?0xb000000:rambo?0x0ad00000:0x0a800000;
+  if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo?0x0ad00000:0x0a800000;
   sp = STACK + sizeof stack - 64;
   put(sp, testBoot ? 2 : 1);
   if(testBoot){

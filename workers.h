@@ -36,6 +36,7 @@ static int launch(U out, U fn, U param) {
   if (created >= 11 || current)
     return 0;
   U id = ++created, s = STACK + id * 65536 - 20;
+  if(ghost)s=GS_STACK_BASE+id*GS_STACK_SIZE-20;
   put(out, id + 1);
   put(s, 0xffffffd0);
   put(s + 4, param);
