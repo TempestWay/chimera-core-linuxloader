@@ -575,9 +575,9 @@ static int runtime(const char *name) {
     U exponent=(a>>23)&255;
     U integer=exponent<127?(a&0x80000000):exponent>=150?a:a&(~0u<<(150-exponent));
     put(b,integer);top=(top-1)&7;fp[top]=fl(a)-fl(integer);
-  } else if(IS("asinf")||IS("acosf")){
-    double x=fl(a),y=__builtin_sqrt(1-x*x);
-    top=(top-1)&7;fp[top]=IS("asinf")?angle(x,y):angle(y,x);
+  } else if(IS("asinf")||IS("acosf")||IS("acos")||IS("asin")){
+    double x=IS("asinf")||IS("acosf")?fl(a):read64(sp+4),y=__builtin_sqrt(1-x*x);
+    top=(top-1)&7;fp[top]=prefix(name,"asin")?angle(x,y):angle(y,x);
   } else if(IS("__isnanf")){
     result=(a&0x7fffffffu)>0x7f800000u;
   } else if(IS("ldexpf")){

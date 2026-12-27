@@ -718,9 +718,13 @@ arraysAndDraw:
     activeFbo = b ? b : defaultTarget();
     ((U *)block)[1] = activeFbo;
   }
-  if ((code == 216 || same(name, "glDrawBuffer")) && activeFbo == defaultTarget() &&
+  // GL_NONE is valid for the depth-only passes in Rambo.
+  if(same(name,"glDrawBuffer")){
+    code=352;
+    ((U*)block)[0]=a;
+  }
+  if ((code == 216 || code == 352) && activeFbo == defaultTarget() &&
       (a == 0x404 || a == 0x405)) {
-    code = code ? code : 352;
     ((U *)block)[0] = 0x8ce0;
   }
   if (!code) {

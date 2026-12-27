@@ -3,7 +3,7 @@
 typedef struct { U addr, capacity, used; } Extent;
 // Rambo creates hundreds of thousands of small UI objects. Keep indices stable
 // and reuse equal-sized allocations without shifting the entire extent table.
-enum { RAMBO_BLOCKS=786432, BIN_COUNT=4096 };
+enum { RAMBO_BLOCKS=4194304, BIN_COUNT=4096 };
 static Extent blocks[RAMBO_BLOCKS];
 static U bins[BIN_COUNT],freeNext[RAMBO_BLOCKS];
 static U sizeBin(U cap){return (cap>>4)%BIN_COUNT;}
