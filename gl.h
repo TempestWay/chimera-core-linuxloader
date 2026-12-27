@@ -138,7 +138,7 @@ static void restoreColor(void){
     U arg[]={name,name==0xcf5?4:0};
     gpu(211,(uint64_t)arg,0,0,0,0);
   }
-  if(hotd && boot.textureUpdates)restorePatches();
+  if(gunGame && boot.textureUpdates)restorePatches();
   U tex[]={0xde1,restoreTexture};
   gpu(113,(uint64_t)tex,0,0,0,0);
   struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,VIDEO_W,VIDEO_H,0,0x80e1,0x1401},raw};
@@ -160,7 +160,7 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(hotd)return gpu(op,ptr,b,c,d,e);
+  if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
   if (op == 188 && pendingError) {
@@ -289,7 +289,17 @@ static int graphics(const char *name, U *result) {
                 : (same(name, "glVertexAttribPointerARB") || same(name,"glVertexAttribPointer")) ? 266
                 : same(name, "glDrawElements")           ? 170
                                                          : 0;
-  if(hotd && pointerOp)goto arraysAndDraw;
+  if(gunGame && pointerOp)goto arraysAndDraw;
+  if(same(name,"glDrawBuffers")||same(name,"glDrawBuffersARB")){
+    U targets[16]={0};
+    if(a>16 || (a && !glSpan(b,4*a)))return 0;
+    for(U i=0;i<a;i++){
+      U v=get(b+4*i);
+      targets[i]=activeFbo==defaultTarget() && (v==0x404 || v==0x405)?0x8ce0:v;
+    }
+    struct {U count;U *targets;} args={a,targets};
+    checkedGL(169,(uint64_t)&args,0,0,0,0);glCalls++;return 1;
+  }
   if(same(name,"glMultiDrawElementsEXT")||same(name,"glMultiDrawElements")){
     U type=get(sp+12),indices=get(sp+16),n=get(sp+20),old=sp;
     if(!n)return 1;
@@ -308,10 +318,18 @@ static int graphics(const char *name, U *result) {
   if(same(name,"glSecondaryColor3fvEXT"))name="glSecondaryColor3fv";
   if(same(name,"glMultiTexCoord2fvARB"))name="glMultiTexCoord2fv";
   if(same(name,"glMultiTexCoord4fvARB"))name="glMultiTexCoord4fv";
-  if(hotd){
+  if(gunGame){
     // The guest arrays are streamed into VBOs per draw, so ignore lock hints.
     if(same(name,"glLockArraysEXT")||same(name,"glUnlockArraysEXT"))return 1;
     static const struct {const char *arb,*core;} aliases[]={
+      {"glGetAttribLocation","glGetAttribLocationARB"},
+      {"glBindAttribLocation","glBindAttribLocationARB"},
+      {"glUniform2fv","glUniform2fvARB"},
+      {"glUniform3fv","glUniform3fvARB"},
+      {"glUniform4fv","glUniform4fvARB"},
+      {"glUniformMatrix4fv","glUniformMatrix4fvARB"},
+      {"glUniformMatrix3fv","glUniformMatrix3fvARB"},
+      {"glUniformMatrix2fv","glUniformMatrix2fvARB"},
       {"glCreateProgramObjectARB","glCreateProgram"},{"glCreateShaderObjectARB","glCreateShader"},
       {"glAttachObjectARB","glAttachShader"},{"glDetachObjectARB","glDetachShader"},
       {"glCompileShaderARB","glCompileShader"},{"glLinkProgramARB","glLinkProgram"},
@@ -405,7 +423,7 @@ static int graphics(const char *name, U *result) {
                 : sub      ? 232
                            : 227,
                 (uint64_t)&args, 0, 0, 0, 0);
-    if(hotd && !boot.error && args.v[0]==0xde1 && !args.v[1]){
+    if(gunGame && !boot.error && args.v[0]==0xde1 && !args.v[1]){
       if(sub && p)rememberPatch(args.v,args.ptr);
       else if(!sub && boot.textureUpdates)forgetTexture(glInt(0x8069));
     }
@@ -585,7 +603,7 @@ arraysAndDraw:
   // For client arrays hold only a guest offset and format until the draw.
   typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
   static Client arrays[29];
-  if(hotd && pointerOp && pointerOp!=170){
+  if(gunGame && pointerOp && pointerOp!=170){
     if(pointerOp==266&&a>=16)return 0;
     U id=pointerOp==1125?0:pointerOp==1120?1:pointerOp==1112?2:pointerOp==1184?3:
          pointerOp==1163?4:pointerOp==1124?5+texUnit:13+a;
@@ -606,7 +624,7 @@ arraysAndDraw:
       return 1;
     }
   }
-  if(hotd && (pointerOp==170||same(name,"glDrawArrays"))){
+  if(gunGame && (pointerOp==170||same(name,"glDrawArrays"))){
     U high=0;
     if(!pointerOp){
       U count=get(sp+12);if(!count)return 1;
@@ -688,7 +706,7 @@ arraysAndDraw:
   }
   // ABC uses a square working viewport on the main target during aircraft selection.
   // Leave render-to-texture passes and small utility viewports unchanged.
-  if (!hotd && (code==267 || code==221) && activeFbo==screen && get(sp+12)==1024 && get(sp+16)==1024) {
+  if (!gunGame && (code==267 || code==221) && activeFbo==screen && get(sp+12)==1024 && get(sp+16)==1024) {
     ((U*)block)[2]=VIDEO_W; ((U*)block)[3]=VIDEO_H;
   }
   if(code==267||code==221){
@@ -753,7 +771,7 @@ arraysAndDraw:
     } args = {a, data};
     if (!boot.error)
       checkedGL(code, (uint64_t)&args, 0, 0, 0, 0);
-    if(hotd && code==160 && boot.textureUpdates)
+    if(gunGame && code==160 && boot.textureUpdates)
       for(U i=0;i<a;i++)forgetTexture(get(b+4*i));
     if (code == 190 && a == 0x8ca6 && get(b) == defaultTarget())
       put(b, 0);

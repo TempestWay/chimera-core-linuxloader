@@ -2,6 +2,7 @@
 // fractional sample position, are part of the normal Chimera state.
 typedef struct {
  U size,user,rate,channels,pos,mode,loop,end,data,width,phase,first,last,owned;
+ U synth[32];
  U volume[2],dest[2][8],level[2][8],routed[2];
 } Voice;
 static Voice voices[128];
@@ -64,6 +65,7 @@ static void mixFrame(void){
 }
 static int sound(const char *name,U *result) {
  U a=boot.args[0],b=boot.args[1];
+ if(rambo && same(name,"SEGAAPI_GetLastStatus")){*result=0;return 1;}
  if(same(name,"SEGAAPI_CreateBuffer")){
   U i=0;while(i<128&&voices[i].size)i++;
   U size=get(a+24);
@@ -83,7 +85,38 @@ static int sound(const char *name,U *result) {
  }
  if(!a||a>128||!voices[a-1].size)return 0;
  Voice *v=voices+a-1;
- if(same(name,"SEGAAPI_Play")){if(v->channels<3)boot.playCount[v->channels]++;v->mode=1;}
+ if(rambo && same(name,"SEGAAPI_GetSynthParam") && b<32){*result=v->synth[b];return 1;}
+ if(rambo && same(name,"SEGAAPI_SetSynthParam") && b<32){v->synth[b]=boot.args[2];return 1;}
+ int setup=same(name,"SEGAAPI_PlayWithSetup");
+ if(rambo && (setup || same(name,"SEGAAPI_SetSynthParamMultiple"))){
+  U count=setup?get(sp+32):b,p=setup?get(sp+36):boot.args[2];
+  if(count>256 || (count && !glSpan(p,count*8)))return 0;
+  for(U i=0;i<count;i++,p+=8)if(get(p)<32)v->synth[get(p)]=get(p+4);
+  if(!setup)return 1;
+ }
+ if(setup){
+  // The i386 stack carries three arrays of 12-byte routing, gain and voice records.
+  for(U group=0;group<3;group++){
+   U count=get(sp+8+8*group),p=get(sp+12+8*group);
+   if(count>256 || (count && !glSpan(p,12*count)))return 0;
+   for(U i=0;i<count;i++,p+=12){
+    U key=get(p),x=get(p+4),value=get(p+8);
+    if(group==2){
+     switch(key){
+      case 0x100:v->first=x;break;
+      case 0x101:v->last=x;break;
+      case 0x102:v->end=x&&x<v->size?x:v->size;break;
+      case 0x103:v->pos=x;v->phase=0;break;
+      case 0x104:v->loop=x;break;
+     }
+    }else if(key<2 && x<8){
+     if(!group)v->dest[key][x]=value;
+     else{v->level[key][x]=value;v->routed[key]=1;}
+    }
+   }
+  }
+ }
+ if(same(name,"SEGAAPI_Play")||setup){if(v->channels<3)boot.playCount[v->channels]++;v->mode=1;}
  else if(same(name,"SEGAAPI_SetChannelVolume")&&b<2)v->volume[b]=boot.args[2];
  else if(same(name,"SEGAAPI_SetSendRouting")&&b<2&&boot.args[2]<8)v->dest[b][boot.args[2]]=boot.args[3];
  else if(same(name,"SEGAAPI_SetSendLevel")&&b<2&&boot.args[2]<8){

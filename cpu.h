@@ -193,7 +193,7 @@ static void extended(void) {
   }
   if (code == 0x31) {
     boot.tsc++;
-    if(hotd){
+    if(gunGame){
       // IzTimerInitialize uses a 2,992,610,000 Hz counter. Keep the
       // fractional ticks across frames and bound sub-frame interpolation.
       uint64_t hz=2992610000ull;

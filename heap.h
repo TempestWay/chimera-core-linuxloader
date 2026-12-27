@@ -1,7 +1,12 @@
 // Address-ordered extents kept in the core state, outside guest-writable RAM.
 // Strings and other permanent objects may still leave gaps between extents.
 typedef struct { U addr, capacity, used; } Extent;
-static Extent blocks[131072];
+// Rambo creates hundreds of thousands of small UI objects. Keep indices stable
+// and reuse equal-sized allocations without shifting the entire extent table.
+enum { RAMBO_BLOCKS=786432, BIN_COUNT=4096 };
+static Extent blocks[RAMBO_BLOCKS];
+static U bins[BIN_COUNT],freeNext[RAMBO_BLOCKS];
+static U sizeBin(U cap){return (cap>>4)%BIN_COUNT;}
 static U blockCount,firstFree;
 static U findBlock(U ptr){
   U lo=0,hi=blockCount;
@@ -21,6 +26,11 @@ static void releaseBlock(U ptr){
   U i=findBlock(ptr);
   if(i==blockCount||blocks[i].addr!=ptr||!blocks[i].used)return;
   blocks[i].used=0;
+  if(rambo){
+    U bin=sizeBin(blocks[i].capacity);
+    freeNext[i]=bins[bin];bins[bin]=i+1;
+    return;
+  }
   if(i+1<blockCount&&!blocks[i+1].used&&
      ptr+blocks[i].capacity==blocks[i+1].addr)joinBlocks(i);
   if(i&&!blocks[i-1].used&&blocks[i-1].addr+blocks[i-1].capacity==ptr)
@@ -30,6 +40,27 @@ static void releaseBlock(U ptr){
 static U allocateBlock(U len){
   if(len>sizeof image)goto exhausted;
   U cap=((len?len:1)+15)&~15u;
+  if(rambo){
+    U bin=sizeBin(cap),prev=0;
+    for(U link=bins[bin];link && link<=blockCount;){
+      Extent *e=blocks+link-1;
+      U next=freeNext[link-1];
+      if(e->used || next>blockCount)goto exhausted;
+      if(e->capacity==cap){
+        if(prev)freeNext[prev-1]=next;else bins[bin]=next;
+        e->used=len?len:1;
+        memset(image+(e->addr-BASE),0,cap);
+        boot.reused++;
+        return e->addr;
+      }
+      prev=link;link=next;
+    }
+    U start=(heap+15)&~15u;
+    if(start-BASE>sizeof image-cap || blockCount>=RAMBO_BLOCKS)goto exhausted;
+    blocks[blockCount++]=(Extent){start,cap,len?len:1};
+    heap=start+cap;
+    return start;
+  }
   U i=firstFree;
   while(i<blockCount&&(blocks[i].used||blocks[i].capacity<cap))i++;
   if(i==blockCount){

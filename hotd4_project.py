@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 out = Path(__file__).resolve().parent / "build"
-core = out / "linuxloader-062.chimeraCore"
+core = out / "linuxloader.chimeraCore"
 
 
 def entry(path, slot):
@@ -15,19 +15,19 @@ def entry(path, slot):
     return dict(name=path.name, slot=slot, sha1=digest)
 
 
-def project(files, boot, lines=None, *, package=core):
+def project(files, boot, lines=None, *, package=core, system="HOTD4"):
     if boot not in ("test", "normal"):
         raise ValueError(boot)
     with zipfile.ZipFile(package) as z:
         cfg = json.loads(z.read("waterbox.config"))
     desc = dict(name=cfg["coreName"], version=cfg["version"], sha1=entry(package, "")["sha1"])
-    manifest = dict(title=cfg["systemNames"]["HOTD4"], core=desc, files=files,
-                    settings=dict(game="HOTD4", boot=boot, renderer="opengl-hw"),
+    manifest = dict(title=cfg["systemNames"][system], core=desc, files=files,
+                    settings=dict(game=system, boot=boot, renderer="opengl-hw"),
                     rerecords=0, firmware=[], coreCache=[], inputs=dict(columns=[]),
                     markers=[], branches=[])
     movie = "".join(line+"\n" for line in (lines or ["|    0,    0,.......|"]*3))
     key = hashlib.sha256((json.dumps(manifest, sort_keys=True)+movie).encode()).hexdigest()
-    path = out / f"HOTD4-{boot}-{key[:10]}.chimeraProject"
+    path = out / f"{system}-{boot}-{key[:10]}.chimeraProject"
     if not path.exists():
         manifest["id"] = os.urandom(8).hex()
         with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED) as z:

@@ -5,7 +5,7 @@ void *memcpy(void *d,const void *s,size_t size) {
   return d;
 }
 #include "build/inflate.inc"
-enum { MAX_ENTRIES=16384, MAX_ENTRY=144<<20 };
+enum { MAX_ENTRIES=16384, MAX_ENTRY=184<<20 };
 typedef struct { char path[128]; U off,packed,size,crc,method; } Entry;
 static KEEP Entry entries[MAX_ENTRIES];
 static KEEP U entryCount, directoryStart, tableCRC[256];
@@ -102,16 +102,17 @@ static int readEntry(U id,U offset,B *dst,U bytes){
   const Entry *e=entries+id-1;
   if(offset>e->size || bytes>e->size-offset)return 0;
   U slot=0,base=0;
-  if(hotd){
-    if(same(e->path,"fs/bgm/bgm.afs") && e->size<=92u<<20){slot=1;base=52u<<20;}
-    if(same(e->path,"fs/bgm/voice.afs") && e->size<=12u<<20){slot=2;base=40u<<20;}
+  const U offsets[]={0,(rambo?108u:52u)<<20,(rambo?74u:40u)<<20};
+  if(gunGame){
+    if(same(e->path,"fs/bgm/bgm.afs") && e->size<=sizeof unpacked-offsets[1])slot=1;
+    if(same(e->path,"fs/bgm/voice.afs") && e->size<=offsets[1]-offsets[2])slot=2;
+    base=offsets[slot];
   }
   if(id!=cachedEntry[slot]){
     long fd=__syscall2(2,(long)"rom",0);
     if(fd<0)return 0;
     int full=offset==0 && bytes==e->size;
     if(!full){
-      const U offsets[]={0,52u<<20,40u<<20};
       for(U i=0;i<3;i++)if(cachedEntry[i] && offsets[i]<base+e->size &&
            base<offsets[i]+entries[cachedEntry[i]-1].size)cachedEntry[i]=0;
     }

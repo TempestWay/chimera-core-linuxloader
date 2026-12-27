@@ -89,7 +89,7 @@ static int jvs(U p) {
         return 0;
       for (U j = 0; j < count; j++) {
         U v = 128;
-        if(hotd){
+        if(gunGame){
           if(j<2)v=((aim[j]+10000)*255+10000)/20000;
           if(j==4 && (keys&32))v=255;
         }else if (j < 3) {

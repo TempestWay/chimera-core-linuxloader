@@ -16,14 +16,14 @@ enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbfe00000 };
 #define KEEP __attribute__((section(".bss.replay")))
 static KEEP B file[SIZE + 1];
 static B image[896 << 20], stack[1048576];
-static KEEP U hotd, testBoot;
+static KEEP U gunGame, rambo, testBoot;
 static int aim[2];
-#define VIDEO_W (hotd?1280u:640u)
-#define VIDEO_H (hotd?768u:480u)
-static U pixels[1280 * 768], keys;
+#define VIDEO_W (rambo?1360u:gunGame?1280u:640u)
+#define VIDEO_H (gunGame?768u:480u)
+static U pixels[1360 * 768], keys;
 static int yielded, testEnded;
 static U frameStartSteps, framePolls, polling;
-static U raw[1280 * 768];
+static U raw[1360 * 768];
 static short audioOut[1600];
 static struct {
   U crc, segments, entry, imports, main, init, pc, steps, error, frames,
@@ -69,7 +69,7 @@ static void initBoard(void) {
 
   // ABC cabinet EEPROM record. Use a fixed clock and calibrated axes on
   // every cold start. Blank game settings select a motorized cabinet.
-  if(hotd)return;
+  if(gunGame)return;
   B *cfg=nv+4096;
   memcpy(cfg+4,"SBJJ000\0ABCX",12);
   cfg[20]=60;
@@ -94,10 +94,10 @@ static int openGame(void) {
   int ok=scanZip(fd);
   __syscall1(3,fd);
   if(!ok)return 0;
-  U id=lookupEntry(hotd?(testBoot?"elf/hod4testM.elf":"elf/hod4M.elf"):"abc");
-  elfSize=hotd?(testBoot?262540:6942064):SIZE;
-  elfCrc=hotd?(testBoot?0x6da6e511:0x42eed61a):0x1fdaecd3;
-  profile=hotd?(testBoot?0x6210582b:0xe213414d):PROFILE_CRC;
+  U id=lookupEntry(rambo?"elf/ramboM.elf":gunGame?(testBoot?"elf/hod4testM.elf":"elf/hod4M.elf"):"abc");
+  elfSize=rambo?5117667:gunGame?(testBoot?262540:6942064):SIZE;
+  elfCrc=rambo?0xf91a93c0:gunGame?(testBoot?0x6da6e511:0x42eed61a):0x1fdaecd3;
+  profile=rambo?0x048f49dd:gunGame?(testBoot?0x6210582b:0xe213414d):PROFILE_CRC;
   if(!id || entries[id-1].size!=elfSize || entries[id-1].crc!=elfCrc ||
      !readEntry(id,0,file,elfSize))return 0;
   initBoard();
@@ -160,7 +160,13 @@ static int mapElf(void) {
   boot.crc = crc32(image + 10, 0x4000);
   if (boot.crc != profile || !dyn || len > 4096)
     return 0;
-  if(hotd && !testBoot){
+  if(rambo){
+    // libstdc++ copy relocations for this exact i386 build.
+    put(0x8427c60,0x3ffffffc);
+    put(0x8427b44,0x8427ca4);put(0x8427b48,0x8427cb8);
+    put(0x8427c98,144);
+  }
+  if(gunGame && !rambo && !testBoot){
     if(HOTD4_RECORD-BASE>sizeof image-sizeof hotd4Record)return 0;
     memcpy(image+(HOTD4_RECORD-BASE),hotd4Record,sizeof hotd4Record);
   }
@@ -193,6 +199,7 @@ static int resolve(U slot) {
     U name = dynamic[5] + get(dynamic[6] + 16 * (info >> 8));
     for (U j = 0; j < sizeof boot.symbol - 1; j++) {
       boot.symbol[j] = *address(name + j);
+      if (rambo && j==sizeof boot.symbol-2)boot.symbol[j]=0;
       if (!boot.symbol[j])
         return !boot.error;
     }
@@ -213,7 +220,7 @@ API void _start(void) {}
 static int startGame(void) {
   if (!mapElf())
     return 0;
-  if(hotd)heap=0x0a800000;
+  if(gunGame)heap=rambo?0x0ad00000:0x0a800000;
   sp = STACK + sizeof stack - 64;
   put(sp, testBoot ? 2 : 1);
   if(testBoot){
@@ -221,12 +228,14 @@ static int startGame(void) {
     put(sp+52,0x742d); // argv[1] = "-t"
   }
   put(sp + 4, sp + 32);
-  if(hotd)memcpy(address(sp+32),testBoot?"hod4testM.elf":"hod4M.elf",testBoot?14:10);
+  if(rambo)memcpy(address(sp+32),"ramboM.elf",11);
+  else if(gunGame)memcpy(address(sp+32),testBoot?"hod4testM.elf":"hod4M.elf",testBoot?14:10);
   else put(sp + 32, 0x636261);
   return 1;
 }
 API const char *GetLoadError(void) {
-  if(hotd)return saveError?"Invalid HOTD4 save":"Expected HOTD4 ZIP containing elf/hod4M.elf and elf/hod4testM.elf";
+  if(rambo)return saveError?"Invalid Rambo save":"Expected original Rambo (1.0) ZIP with elf/ramboM.elf";
+  if(gunGame)return saveError?"Invalid HOTD4 save":"Expected HOTD4 ZIP containing elf/hod4M.elf and elf/hod4testM.elf";
   if(saveError)return "Invalid ABC save data. Use the exported ZIP or matching eeprom.bin and sram.bin.";
   return "Expected After Burner Climax ZIP with abc, rom/ and shader/ at the root";
 }
@@ -260,13 +269,16 @@ static void runFrame(void) {
   boot.buttons = keys;
   // The two front-panel switches are active low.
   // DIP 4 and 5 select the Lindbergh 1280x768 monitor.
-  ports[0x538] = (hotd?0x9fc:0xf9c) & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
+  ports[0x538] = (gunGame?0x9fc:0xf9c) & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
   if (yielded) {
     if(yielded==1){
       push(0xffffffc0);
       boot.pc=boot.display;
     }
     yielded=0;
+    tickWorkers();
+  }else if(rambo && !current && !boot.error && boot.frames>1){
+    // Rambo starts audio workers before the first buffer swap.
     tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
@@ -275,7 +287,7 @@ static void runFrame(void) {
   if(testEnded){
     memset(audioOut,0,sizeof audioOut);
     for(U i=0;i<VIDEO_W*VIDEO_H;i++)pixels[i]=0xff101c2a;
-    text(42,160,hotd?"HOTD4 / Test complete":"After Burner Climax / Test complete",0xff62dfc1);
+    text(42,160,rambo?"Rambo / Test complete":gunGame?"HOTD4 / Test complete":"After Burner Climax / Test complete",0xff62dfc1);
     text(42,218,"Game > Export Save Data",0xffffffff);
     text(42,260,"Start a normal project with the ZIP.",0xffffffff);
     return;
@@ -285,7 +297,10 @@ static void runFrame(void) {
     boot.limit = boot.pc;
   boot.locks = get(0xa0a1800);
   boot.mask = get(0xa0a1804);
-  if(hotd)for(U i=0;i<=created;i++){
+  if(rambo && boot.error){
+    for(U i=0;i<8;i++)boot.controls[0][i]=r[i];
+    for(U i=0;i<56;i++)boot.controls[1+i/8][i%8]=get(sp+4*i);
+  }else if(gunGame)for(U i=0;i<=created;i++){
     boot.controls[i/2][i%2*4]=tasks[i].pc;
     boot.controls[i/2][i%2*4+1]=tasks[i].wake;
     boot.controls[i/2][i%2*4+2]=tasks[i].wait;
@@ -323,12 +338,12 @@ API void FrameAdvance(uint64_t ticks) {
     }
     for (U i = 0; i < frame && !boot.error; i++) {
       keys = history[i];
-      if(hotd){aim[0]=aimHistory[i][0];aim[1]=aimHistory[i][1];}
+      if(gunGame){aim[0]=aimHistory[i][0];aim[1]=aimHistory[i][1];}
       runFrame();
     }
     keys = buttons;aim[0]=x;aim[1]=y;
   }
-  if(hotd && boot.frames<HISTORY){aimHistory[boot.frames][0]=aim[0];aimHistory[boot.frames][1]=aim[1];}
+  if(gunGame && boot.frames<HISTORY){aimHistory[boot.frames][0]=aim[0];aimHistory[boot.frames][1]=aim[1];}
   if (boot.frames < HISTORY)
     history[boot.frames] = keys;
   runFrame();
@@ -338,7 +353,7 @@ API void SetButton(int i, int on) {
     keys = on ? keys | (1u << i) : keys & ~(1u << i);
 }
 API void SetAxis(int i, int value) {
-  if(hotd && (U)i<2)aim[i]=value < -10000?-10000:value>10000?10000:value;
+  if(gunGame && (U)i<2)aim[i]=value < -10000?-10000:value>10000?10000:value;
 }
 API U *GetVideoBgra(void) { return pixels; }
 API int GetVideoWidth(void) { return VIDEO_W; }

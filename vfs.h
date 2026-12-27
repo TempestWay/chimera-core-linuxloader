@@ -2,20 +2,21 @@
 typedef struct { U id,size,pos,adx; } File;
 enum { FILE_COUNT=96 };
 static File handles[FILE_COUNT];
+static int glSpan(U ptr,U n);
 static int fileIO(const char *name, U *result) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2],
     handle = (same(name, "fread") || same(name,"fwrite")) ? boot.args[3] : a;
   // Cabinet diagnostics are virtual files. No shell or host device access.
   static const char *const reports[]={"1048576\n","NVIDIA\n","Creative\n"};
   static U report,offset;
-  if(hotd && same(name,"popen")){
+  if(gunGame && same(name,"popen")){
     offset=0;
     report=pathIs(a,"cat /proc/meminfo |grep MemTotal| awk '{print $2;}'")?0:
            *address(a)=='c'?1:2;
     *result=197;return 1;
   }
-  if(hotd && same(name,"pclose") && a==197){*result=0;return 1;}
-  if(hotd && same(name,"fread") && handle==197 && b){
+  if(gunGame && same(name,"pclose") && a==197){*result=0;return 1;}
+  if(gunGame && same(name,"fread") && handle==197 && b){
     const char *s=reports[report];
     U i=0;
     while(i/b<n && s[offset])*address(a+i++)=s[offset++];
@@ -24,17 +25,77 @@ static int fileIO(const char *name, U *result) {
   static const char *const proc[]={"2.6.10_mvl40\n","78165360\n","ST3400832A\n"};
   static const char *const procPath[]={"/proc/sys/kernel/osrelease","/proc/ide/hdb/capacity","/proc/ide/hdb/model"};
   static int warning;
-  int stat=hotd && same(name,"__xstat");
-  if(stat || same(name, "fopen") || same(name,"fopen64") || same(name, "open")) {
+  // Directory cursors traverse only the original mounted ZIP.
+  static struct {char prefix[128];U pos,len;} dirs[8];
+  int dir=rambo && same(name,"opendir");
+  if(rambo && (same(name,"readdir")||same(name,"closedir"))){
+    U k=a-210;
+    if(k>=8 || !dirs[k].len)return 0;
+    if(same(name,"closedir")){dirs[k].len=0;return 1;}
+    while(dirs[k].pos<entryCount){
+      U idx=dirs[k].pos++,j=0;
+      const char *p=entries[idx].path;
+      while(j<dirs[k].len && p[j]==dirs[k].prefix[j])j++;
+      if(j!=dirs[k].len || !p[j])continue;
+      p+=j;j=0;
+      while(p[j] && p[j]!='/')j++;
+      if(p[j])continue;
+      U d=0xacd7000+k*288;
+      put(d,idx+1);put(d+4,idx+1);put(d+8,((j+15)&~3u)|(8<<16));
+      memcpy(address(d+11),p,j+1);*result=d;break;
+    }
+    return 1;
+  }
+  if(rambo && same(name,"fnmatch")){
+    U pat=a,s=b,star=0,retry=0;
+    for(U steps=0;steps<4096;steps++){
+      B c=*address(pat),v=*address(s);
+      if(c=='*'){star=++pat;retry=s;continue;}
+      if(!v){*result=!!c;return 1;}
+      if(c==v||c=='?'){pat++;s++;continue;}
+      if(!star){*result=1;return 1;}
+      s=++retry;pat=star;
+    }
+    return 0;
+  }
+  int stat=gunGame && (same(name,"__xstat") || same(name,"__lxstat"));
+  if(dir || stat || same(name, "fopen") || same(name,"fopen64") || same(name, "open")) {
     if(stat)a=b;
     for (U i = 0; i < 127; i++)
       if (!(boot.path[i] = *address(a + i)))
         break;
     const char *path = boot.path;
     if (path[0] == '.' && path[1] == '/') path += 2;
-    if(hotd && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
+    if(gunGame && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
+    char normalized[128];
+    if(rambo){
+      U j=0;
+      for(U i=0;i<127 && path[i];i++){
+        if(j && normalized[j-1]=='/'){
+          if(path[i]=='/')continue;
+          if(path[i]=='.' && path[i+1]=='.' && path[i+2]=='/'){
+            j--;
+            while(j && normalized[j-1]!='/')j--;
+            i+=2;continue;
+          }
+          if(path[i]=='.' && path[i+1]=='/'){i++;continue;}
+        }
+        normalized[j++]=path[i];
+      }
+      normalized[j]=0;path=normalized;
+    }
+    if(dir){
+      U k=0,j=0;
+      while(k<8 && dirs[k].len)k++;
+      if(k==8)return 0;
+      while(j<126 && path[j]){dirs[k].prefix[j]=path[j];j++;}
+      if(!j)return 1;
+      if(path[j-1]!='/')dirs[k].prefix[j++]='/';
+      dirs[k].prefix[j]=0;dirs[k].len=j;dirs[k].pos=0;
+      *result=210+k;return 1;
+    }
     U id=lookupEntry(path);
-    if(hotd && !id){
+    if(gunGame && !id){
       const char *root="/usr/lib/boot/";
       U i=0;
       while(root[i] && root[i]==path[i])i++;
@@ -44,11 +105,11 @@ static int fileIO(const char *name, U *result) {
       id=lookupEntry(local);
     }
     U len=0;
-    if(hotd)for(U k=0;k<3;k++)if(same(path,procPath[k])){
+    if(gunGame)for(U k=0;k<3;k++)if(same(path,procPath[k])){
       id=MAX_ENTRIES+1+k;
       while(proc[k][len])len++;
     }
-    if(hotd && same(path,"/var/tmp/warning")){
+    if(gunGame && same(path,"/var/tmp/warning")){
       if(!stat && (same(name,"open")?(b&64):*address(b)=='w'))warning=1;
       if(warning)id=MAX_ENTRIES+4;
     }
@@ -59,7 +120,7 @@ static int fileIO(const char *name, U *result) {
       put(n+16,0100644);put(n+20,1);put(n+44,len);
       *result=0;return 1;
     }
-    for (U j=0;j<(hotd?FILE_COUNT:16);j++) {
+    for (U j=0;j<(gunGame?FILE_COUNT:16);j++) {
       File *f=&handles[j];
       if(f->id)continue;
       f->id=id;
@@ -67,9 +128,9 @@ static int fileIO(const char *name, U *result) {
       f->pos=0;
       f->adx=1;
       for(U k=0;k<8;k++)if(path[k]!="rom/adx/"[k]){f->adx=0;break;}
-      if(hotd && same(path,"fs/bgm/voice.afs"))f->adx=2;
-      if(hotd && same(path,"fs/bgm/bgm.afs"))f->adx=3;
-      if(f->adx && !hotd){
+      if(gunGame && same(path,"fs/bgm/voice.afs"))f->adx=2;
+      if(gunGame && same(path,"fs/bgm/bgm.afs"))f->adx=3;
+      if(f->adx && !gunGame){
         boot.adxOpens++;
         if(path[8]=='v'&&path[9]=='o')f->adx=2;
         else if(f->size>512*1024)f->adx=3;
@@ -80,6 +141,7 @@ static int fileIO(const char *name, U *result) {
     }
     return 0;
   }
+  if(rambo && same(name,"fgets"))handle=n;
   if(handle<100 || handle>=100+FILE_COUNT || !handles[handle-100].id)return 0;
   U j=handle-100, pos=handles[j].pos;
   File *f=&handles[j];
@@ -89,6 +151,15 @@ static int fileIO(const char *name, U *result) {
     *result=n;
   else if (f->id==MAX_ENTRIES+4 && same(name,"fsync"))
     *result=0;
+  else if(rambo && same(name,"fgets")){
+    if(!b || pos>=f->size)return 1;
+    U count=f->size-pos;
+    if(count>=b)count=b-1;
+    if(count>1048576 || !glSpan(a,count+1) || !readEntry(f->id,pos,address(a),count))return 0;
+    U i=0;
+    while(i<count && *address(a+i++)!=10){}
+    *address(a+i)=0;f->pos+=i;*result=a;
+  }
   else if (same(name, "ftell"))
     *result = pos;
   else if (same(name, "feof"))
@@ -97,7 +168,7 @@ static int fileIO(const char *name, U *result) {
     *result = 0;
   else if (same(name, "rewind"))
     handles[j].pos = 0;
-  else if(hotd && (same(name,"lseek")||same(name,"lseek64"))){
+  else if(gunGame && (same(name,"lseek")||same(name,"lseek64"))){
     int wide=same(name,"lseek64");
     U base=wide?boot.args[3]:n;
     uint64_t delta=wide?(b|((uint64_t)n<<32)):(uint64_t)(int32_t)b;

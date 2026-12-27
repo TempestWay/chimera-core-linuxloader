@@ -50,7 +50,8 @@ static int readJson(const char *name){
 static void selectMachine(void){
   int n=readJson("settings");
   testBoot=same(stringField(n,"boot"),"test");
-  hotd=same(stringField(n,"game"),"HOTD4");
+  rambo=same(stringField(n,"game"),"RAMBO");
+  gunGame=rambo || same(stringField(n,"game"),"HOTD4");
 }
 static int loadSettingsAndSaves(void){
   int n=readJson("slots");
@@ -72,11 +73,12 @@ static int loadSettingsAndSaves(void){
     __syscall1(3,fd);
     if(!ok)return 0;
   }
-  if(hotd){
-    // HOTD4 uses SBLC at +4 in each copy, unlike ABC's ABCX at +12.
-    if((seen&1) && (word(nv+4100)!=0x434c4253 || word(nv+4228)!=0x434c4253))return 0;
+  if(gunGame){
+    // Observed in original exports at +4 of each copy (SBJJ / SBLC).
+    U gameId=rambo?0x4a4a4253:0x434c4253;
+    if((seen&1) && (word(nv+4100)!=gameId || word(nv+4228)!=gameId))return 0;
     if(seen&2)for(U i=0;i<4;i++)
-      if(word(nv+EEPROM_BYTES+0xc004+384*i)!=0x434c4253)return 0;
+      if(word(nv+EEPROM_BYTES+0xc004+384*i)!=gameId)return 0;
     return 1;
   }
   if(seen&2){

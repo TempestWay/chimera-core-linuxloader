@@ -1,0 +1,122 @@
+// Guest libstdc++ input streams. Data stays in the emulated heap.
+typedef struct {U self,ios,data,size,pos;} InputStream;
+static InputStream streams[16];
+static int streamIO(const char *name,U *result){
+  U a=boot.args[0],b=boot.args[1],n=boot.args[2];
+  if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
+    put(a+20,0);return 1;
+  }
+  if(same(name,"_ZNSt8ios_baseD2Ev")||same(name,"_ZNSt6localeD1Ev")||
+     same(name,"_ZNSt12__basic_fileIcED1Ev")||same(name,"_ZNSiD1Ev")||
+     same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEEC1Ev"))return 1;
+  if(prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE5clear")){
+    put(a+20,b);return 1;
+  }
+  if(prefix(name,"_ZNKSt9basic_iosIcSt11char_traitsIcEE5widen")){
+    *result=b&255;return 1;
+  }
+  // i386 basic_iostream has an ostream subobject at +8 and stringbuf at +12.
+  if(prefix(name,"_ZNSt18basic_stringstream")){
+    if(prefix(name,"_ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1")){
+      // Inline base destructors use the VTT copy relocations in ramboM.
+      U vtt=0x8427ab0,table=0x8427b80;
+      for(U i=0;i<10;i++){
+        U v=table+12+(i==4?16:0);
+        put(vtt+i*4,v);put(v-12,i==4?44:52);
+      }
+      put(a,get(vtt));put(a+8,get(vtt+16));
+      for(U i=12;i<=52;i+=4)put(a+i,0);
+      put(a+44,b);assign(a+48,0,0,0);
+    }
+    return 1;
+  }
+  if(prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
+    U obj=a+40;
+    if(prefix(name,"_ZSt4endl")){
+      *address(0xacd6000)=10;assign(obj,0xacd6000,1,1);
+    }else if(prefix(name,"_ZNSolsE")){
+      U buf=0xacd6000,p=buf+16,v=b;
+      int neg=name[8]!='m' && (int)v<0;
+      if(neg)v=0-v;
+      do{*address(--p)=48+v%10;v/=10;}while(v);
+      if(neg)*address(--p)='-';
+      assign(obj,p,buf+16-p,1);
+    }else if(prefix(name,"_ZStlsIc"))assign(obj,get(b),strsize(b),1);
+    else assign(obj,b,length(b),1);
+    U p=get(obj),end=p+strsize(obj);
+    put(a+8,p);put(a+12,p);put(a+16,end);
+    put(a+20,p);put(a+24,end);put(a+28,end);
+    *result=a;return 1;
+  }
+  U file=prefix(name,"_ZNSt13basic_filebuf"),open=file&&prefix(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE4open");
+  U check=same(name,"_ZNKSt12__basic_fileIcE7is_openEv");
+  U string=prefix(name,"_ZNSt19basic_istringstream");
+  U self=check?a-64:file?a-8:a;
+  InputStream *s=0;
+  for(U i=0;i<16;i++){
+    if(streams[i].self==self){s=streams+i;break;}
+    if(!streams[i].self && !s)s=streams+i;
+  }
+  if(!s||!self)return 0;
+  if(open){
+    U saved=boot.args[0],fd=0;boot.args[0]=b;
+    int ok=fileIO("fopen",&fd);boot.args[0]=saved;
+    if(!ok || fd<100 || fd>=100+FILE_COUNT)return 1;
+    File *f=handles+fd-100;U size=f->size,id=f->id;f->id=0;
+    if(size>1048576)return 0;
+    U p=allocateBlock(size+1);
+    if(!p || !readEntry(id,0,address(p),size))return 0;
+    *address(p+size)=0;
+    *s=(InputStream){self,self+144,p,size,0};
+    // The i386 ifstream vtable points back to its virtual basic_ios base.
+    put(get(self)-12,144);put(s->ios+20,0);
+    *result=a;return 1;
+  }
+  if(check){*result=s->self==self;return 1;}
+  if(string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC2")){
+    // C2 receives the VTT before the string. Inline str() reads the
+    // get area directly from basic_stringbuf inside the stream.
+    U p=get(n),size=strsize(n);
+    if(size>1048576 || !glSpan(p,size))return 0;
+    *s=(InputStream){self,self+48,p,size,0};
+    put(self,get(b));put(self+12,p);put(self+16,p);put(self+20,p+size);
+    put(self+24,0);put(self+28,0);put(self+32,0);put(self+44,p);
+    put(s->ios+20,0);return 1;
+  }
+  if(s->self!=self)return 0;
+  *result=a;
+  if(file||string){
+    if(file)releaseBlock(s->data);
+    s->self=0;return 1;
+  }
+  if(same(name,"_ZNSi5ungetEv")){
+    if(s->pos)s->pos--;
+    put(s->ios+20,0);return 1;
+  }
+  if(same(name,"_ZNSi3getEv")){
+    if(s->pos==s->size){put(s->ios+20,6);*result=~0u;}
+    else *result=*address(s->data+s->pos++);
+    return 1;
+  }
+  if(prefix(name,"_ZSt7getline")||same(name,"_ZNSi6ignoreEii")){
+    U start=s->pos,lim=prefix(name,"_ZSt7getline")?s->size:b;
+    while(s->pos<s->size && s->pos-start<lim && *address(s->data+s->pos)!=(B)n)s->pos++;
+    if(prefix(name,"_ZSt7getline"))assign(b,s->data+start,s->pos-start,0);
+    if(s->pos==s->size)put(s->ios+20,start==s->pos?6:2);
+    else if(s->pos-start<lim)s->pos++;
+    return 1;
+  }
+  if(prefix(name,"_ZNSirsER")){
+    U p=s->data+s->pos;
+    while(p<s->data+s->size && *address(p)<=32)p++;
+    int neg=*address(p)=='-';if(neg||*address(p)=='+')p++;
+    U start=p;double v=0,step=1;
+    while((U)(*address(p)-48)<10)v=v*10+(*address(p++)-48);
+    if(*address(p)=='.'){p++;while((U)(*address(p)-48)<10){step*=0.1;v+=step*(*address(p++)-48);}}
+    if(start==p)put(s->ios+20,4);
+    else if(name[9]=='b')*address(b)=v!=0;
+    else put(b,name[9]=='f'?bits(neg?-v:v):(neg?0u-(U)v:(U)v));
+    s->pos=p-s->data;return 1;
+  }
+  return 0;
+}

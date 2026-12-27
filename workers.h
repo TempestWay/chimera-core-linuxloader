@@ -71,11 +71,11 @@ static void dispatchReady(void){
 }
 static void yieldWorker(void){
   switchTo(tasks[current].parent);
-  if(hotd && !current && readyWorkers)dispatchReady();
+  if(gunGame && !current && readyWorkers)dispatchReady();
 }
 static void tickWorkers(void){
   if(current)return;
-  if(hotd){
+  if(gunGame){
     readyWorkers=0;
     for(U id=1;id<=created;id++)
       if(tasks[id].wake && tasks[id].wake<=boot.frames)readyWorkers|=1u<<id;

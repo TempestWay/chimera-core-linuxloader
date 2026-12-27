@@ -9,10 +9,19 @@ Não ofereço suporte nem me responsabilizo pelo uso do código.
 
 - After Burner Climax (1.0 Rev. A) (2006-06-19) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
 - The House of the Dead 4 (2.0 Rev A) (2005-10-21) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
+- Rambo (1.0) (2008-07-25) (USA) [Sega Lindbergh Red EX] [TP]
+
+## Rambo
+
+Selecione **Games → LinuxLoader → Rambo (1.0)** e abra o ZIP original. O core lê `elf/ramboM.elf` e os arquivos do jogo em memória. A resolução é 1360 × 768.
+
+Para o jogador 1, use o mouse para mirar, o botão esquerdo para disparar, o direito para recarregar e o do meio ou G para Rage. Use 5 para inserir ficha e 1 para iniciar.
+
+Para ajustar a dificuldade, crie um projeto com **Boot → Test**. Use F2 para navegar e F3 para confirmar em **Game Assignments**. Saia do menu e use **Game → Export Save Data**. Abra um projeto em modo normal com o ZIP original e o save exportado do Rambo. Guarde esse save junto com o Movie.
 
 ## The House of the Dead 4
 
-No Chimera, selecione **Games → LinuxLoader 0.6.2 → The House of the Dead 4** e abra o ZIP original sem extrair. O core usa 1280 × 768.
+No Chimera, selecione **Games → LinuxLoader 0.7.0 → The House of the Dead 4** e abra o ZIP original sem extrair. O core usa 1280 × 768.
 
 Para o jogador 1, mova o mouse para mirar. O botão esquerdo dispara, o direito recarrega e o do meio ou a tecla G lança uma granada. Use 5 para inserir uma ficha e 1 para iniciar ou pular cenas.
 

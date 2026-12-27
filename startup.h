@@ -75,7 +75,7 @@ static void imported(U slot) {
   boot.ret = get(sp);
   for (int j = 0; j < 5; j++)
     boot.args[j] = get(sp + 4 + 4 * j);
-  if(hotd && boot.symbol[0]=='g' && boot.symbol[1]=='l' &&
+  if(gunGame && boot.symbol[0]=='g' && boot.symbol[1]=='l' &&
      boot.symbol[2]!='X' && boot.symbol[2]!='u'){
     U result=0;
     if(fastGL(boot.symbol,&result)){
@@ -174,7 +174,7 @@ static void imported(U slot) {
   } else if (same(boot.symbol, "__cxa_atexit")) {
     r[0] = 0;
     ip = pop(); // No teardown in the boot probe.
-  } else if (testBoot && (same(boot.symbol,"SEGAAPI_Exit") || (hotd && same(boot.symbol,"glutLeaveGameMode")))) {
+  } else if (testBoot && (same(boot.symbol,"SEGAAPI_Exit") || (gunGame && same(boot.symbol,"glutLeaveGameMode")))) {
     // The cabinet would reboot. Keep the board available for export.
     testEnded=1;
   } else if (!runtime(boot.symbol))
@@ -229,10 +229,20 @@ static void step(void) {
   if (ip == 0x815375a || ip == 0x815377e || ip == 0x8153854)
     boot.menu++;
   // Test mode on HOTD4 is a different ELF with its own device calls.
-  U init=hotd?HOTD4_amDongleInit:ABC_amDongleInit;
-  U update=hotd?HOTD4_amDongleUpdate:ABC_amDongleUpdate;
-  U available=hotd?HOTD4_amDongleIsAvailable:ABC_amDongleIsAvailable;
-  if(!(hotd && testBoot) && (ip==init || ip==update || ip==available)){
+  if(rambo){
+    if(ip==RAMBO_amDongleUserInfoEx){
+      put(get(sp+12),0x4c514253);
+      r[0]=0;boot.pc=pop();return;
+    }
+    if(ip==RAMBO_amDongleIsDevelop || ip==RAMBO_RELOAD){
+      r[0]=ip==RAMBO_RELOAD && !(get(sp+4)&255) && (keys&32);
+      boot.pc=pop();return;
+    }
+  }
+  U init=rambo?RAMBO_amDongleInit:gunGame?HOTD4_amDongleInit:ABC_amDongleInit;
+  U update=rambo?RAMBO_amDongleUpdate:gunGame?HOTD4_amDongleUpdate:ABC_amDongleUpdate;
+  U available=rambo?RAMBO_amDongleIsAvailable:gunGame?HOTD4_amDongleIsAvailable:ABC_amDongleIsAvailable;
+  if(!(gunGame && !rambo && testBoot) && (ip==init || ip==update || ip==available)){
     r[0]=ip==available;
     boot.pc = pop();
     return;
@@ -274,6 +284,11 @@ static void step(void) {
     writeop(192 + (op & 7), 0, size, literal(size));
   else
     switch (op) {
+    case 0xcd:
+      // i386 gettid, scoped to the emulated scheduler.
+      if(rambo && byte()==0x80 && r[0]==224)r[0]=current+1;
+      else boot.error=2;
+      break;
     case 0x68:
       push(imm());
       break;
