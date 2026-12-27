@@ -97,6 +97,7 @@ static int decodeEntry(long fd,const Entry *e,B *dst) {
 // Keep the audio banks and a movie together when they fit. Alternating
 // reads must not reinflate the entire archive member for every packet.
 static KEEP U cachedEntry[3];
+static U decodedThisFrame;
 static int readEntry(U id,U offset,B *dst,U bytes){
   if(!id || id>entryCount)return 0;
   const Entry *e=entries+id-1;
@@ -106,6 +107,13 @@ static int readEntry(U id,U offset,B *dst,U bytes){
   if(gunGame){
     if(same(e->path,"fs/bgm/bgm.afs") && e->size<=sizeof unpacked-offsets[1])slot=1;
     if(same(e->path,"fs/bgm/voice.afs") && e->size<=offsets[1]-offsets[2])slot=2;
+    // Keep the ADX stream resident while scene assets are read in chunks.
+    if(ghost && e->size<=sizeof unpacked-offsets[1]){
+      const char *key="vsg_l/media/adx/";
+      U k=0;
+      while(key[k] && key[k]==e->path[k])k++;
+      if(!key[k])slot=1;
+    }
     base=offsets[slot];
   }
   if(id!=cachedEntry[slot]){
@@ -117,6 +125,7 @@ static int readEntry(U id,U offset,B *dst,U bytes){
            base<offsets[i]+entries[cachedEntry[i]-1].size)cachedEntry[i]=0;
     }
     int ok=decodeEntry(fd,e,full?dst:unpacked+base);
+    if(ghost)decodedThisFrame+=e->size;
     __syscall1(3,fd);
     if(!ok || full)return ok;
     cachedEntry[slot]=id;

@@ -263,6 +263,7 @@ API int Init(void) {
 }
 static void runFrame(void) {
   if(testEnded)return;
+  decodedThisFrame=0;
   frameStartSteps=boot.steps;
   framePolls=polling=ghostSwapped=0;
   boot.frames++;
@@ -284,8 +285,12 @@ static void runFrame(void) {
     tickWorkers();
   }
   // Bound the cost of a host call while the game streams level assets.
-  for (int i = 0; i < 50000000 && !boot.error && !yielded && !testEnded && !polling; i++)
+  int budget=ghost?8000000:50000000;
+  for (int i = 0; i < budget && !boot.error && !yielded && !testEnded && !polling; i++){
     step();
+    // Resume at the next guest instruction after a large loading burst.
+    if(ghost && decodedThisFrame>=(32u<<20))break;
+  }
   if(testEnded){
     memset(audioOut,0,sizeof audioOut);
     for(U i=0;i<VIDEO_W*VIDEO_H;i++)pixels[i]=0xff101c2a;
