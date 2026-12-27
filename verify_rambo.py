@@ -63,7 +63,7 @@ assert (first/"frame.tga").read_bytes() == (second/"frame.tga").read_bytes()
 run("normal", "normal", [neutral]*int(os.getenv("RAMBO_FRAMES", "1300")), files)
 
 if os.getenv("RAMBO_LONG"):
-    lines = [neutral]*4850
+    lines = [neutral]*5000
     for i in (3420, 3500, 3580):
         lines[i:i+3] = ["|    0,    0,.C.....|"]*3
     for i in range(3610, len(lines)-4, 90):
@@ -72,4 +72,4 @@ if os.getenv("RAMBO_LONG"):
         if i%60 < 35 and "S" not in lines[i]:
             lines[i] = "|    0,    0,....G..|"
     run("stage1", "normal", lines, files, "--screenshot", "3600=title.tga",
-        "--screenshot", "3750=opening.tga", "--screenshot", "4400=stage.tga")
+        "--screenshot", "3750=opening.tga", "--screenshot", "4600=stage.tga")

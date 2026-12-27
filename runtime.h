@@ -578,6 +578,9 @@ static int runtime(const char *name) {
   } else if(IS("asinf")||IS("acosf")||IS("acos")||IS("asin")){
     double x=IS("asinf")||IS("acosf")?fl(a):read64(sp+4),y=__builtin_sqrt(1-x*x);
     top=(top-1)&7;fp[top]=prefix(name,"asin")?angle(x,y):angle(y,x);
+  } else if(IS("sqrtf")||IS("sqrt")){
+    top=(top-1)&7;
+    fp[top]=IS("sqrtf")?__builtin_sqrtf(fl(a)):__builtin_sqrt(read64(sp+4));
   } else if(IS("__isnanf")){
     result=(a&0x7fffffffu)>0x7f800000u;
   } else if(IS("ldexpf")){
