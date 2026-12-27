@@ -50,10 +50,19 @@ for name in ("eeprom.bin", "sram.bin"):
     assert (first/"nv"/name).read_bytes() == (second/"nv"/name).read_bytes()
 assert (first/"frame.tga").read_bytes() == (second/"frame.tga").read_bytes()
 
-# Keep the hardware-dependent post-Start check separate from the save test.
-lines = [neutral]*int(os.getenv("GHOST_FRAMES", "450" if os.getenv("GHOST_LONG") else "135"))
+# Exercise the post-Start lighting transition by default. The longer movie
+# selects Mission 2 and tests the stage loader, captions and gunfire.
+lines = [neutral]*int(os.getenv("GHOST_FRAMES", "1750" if os.getenv("GHOST_LONG") else "210"))
 for i in (65, 120):
-    lines[i:i+3] = ["|    0,    0,.C......|"]*3
-for i in range(145, len(lines)-3, 75):
-    lines[i:i+3] = ["|    0,    0,S.......|"]*3
-run("normal", "normal", lines, files)
+    if i+3 <= len(lines):
+        lines[i:i+3] = ["|    0,    0,.C......|"]*3
+for i in range(145, len(lines)-3, 100):
+    lines[i:i+4] = ["|    0,    0,S.......|"]*4
+for i in range(182, len(lines)-5, 38):
+    if not any("S" in line for line in lines[i:i+5]):
+        lines[i:i+5] = ["|-5600, 3900,....G...|"]*5
+normal = run("normal", "normal", lines, files)
+if len(lines) >= 1000:
+    replay = run("replay", "normal", lines, files, "--state-file-roundtrip", "900")
+    for name in ("boot.bin", "frame.tga"):
+        assert (normal/name).read_bytes() == (replay/name).read_bytes(), name

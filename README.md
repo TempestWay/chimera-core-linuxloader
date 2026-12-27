@@ -14,7 +14,7 @@ Não ofereço suporte nem me responsabilizo pelo uso do código.
 
 ## Ghost Squad Evolution
 
-Suporte experimental. O Input Test e a restauração dos dados de save foram verificados. A transição após Start ainda pode encerrar o Chimera. Evite iniciar um TAS neste jogo por enquanto.
+O teste de 1.750 quadros passou pela seleção de equipamento, pelo tutorial e pelo início da Missão 2, com disparos e aviso de recarga. O restante da campanha ainda precisa de validação.
 
 Selecione **Games → LinuxLoader → Ghost Squad Evolution (1.0 Rev A)**. Abra o ZIP original com a pasta `vsg_l` na raiz. O core usa 640 × 480 e lê os arquivos em memória.
 
