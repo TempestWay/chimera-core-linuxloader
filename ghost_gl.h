@@ -16,7 +16,7 @@ static int gsAppend(U *pos,const B *from,const B *to){
 }
 static int gsLighting(const B *src,U size,U *len){
   const B *end=src+size;
-  if(!gsFind(src,end,"BRA startpoint"))return 0;
+  if(!gsFind(src,end,"BRA start"))return 0;
   const char *starts[]={"startpoint:","startspot:","startdirectional:"};
   const char *ends[]={"endpoint:","endspot:","enddirectional:"};
   const char *subs[]={"pointLight:","spotLight:","directionalLight:"};
