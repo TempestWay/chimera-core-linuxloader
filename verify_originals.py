@@ -1,4 +1,4 @@
-"""Validate the 0.6.1 package, original mounts and rendered route."""
+"""Validate the 0.6.2 package, original mounts and rendered route."""
 from abc_project import game, core, demos, digest, out, play
 import json, struct, sys, zipfile
 from PIL import Image

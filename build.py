@@ -62,21 +62,26 @@ def run(*args):
     subprocess.run(args,check=True)
 
 run("clang" if os.getenv("GITHUB_ACTIONS") or os.name!="nt" else llvm/"clang.exe","--target=x86_64-linux-musl","-O2","-ffreestanding","-fno-stack-protector",
-    "-fno-pic","-mcmodel=large","-mno-red-zone","-fvisibility=hidden",
+    "-fPIE","-mcmodel=small","-mno-red-zone","-fvisibility=hidden",
     "-I",kit/"source/gl","-I",kit/"extern/musl/arch/waterbox","-I",kit/"extern/jsmn","-c","core.c","-o",out/"core.o")
 # Keep immutable game data and the input log outside the resettable guest state.
 link = (kit/"source/guest/linkscript.T").read_text()
 link = link.replace("*(.dynbss)", "*(.bss.replay) abc_zero = .; *(.dynbss)")
-link = link.replace("*(LARGE_COMMON)", "*(LARGE_COMMON) abc_zero_end = .;")
-link = link.replace("*(.ldata .ldata.*", "abc_data = .; *(.ldata .ldata.*")
-link = link.replace(" .gnu.linkonce.l.*)", " .gnu.linkonce.l.*) abc_data_end = .;")
+link = link.replace("*(COMMON)", "*(COMMON) abc_zero_end = .;")
+link = link.replace("*(.data .data.*", "abc_data = .; *(.data .data.*")
+link = link.replace(" .gnu.linkonce.d.*)", " .gnu.linkonce.d.*) abc_data_end = .;")
+# Small-model code uses .data and .bss. Empty large-model output
+# sections after .bss would serialize the entire zero-filled heap.
+link=link[:link.index("  .lbss ")] + link[link.index("  _end = .;"):]
 (out/"abc.T").write_text(link)
 run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static","--build-id=sha1","-T",out/"abc.T",
     "-o",out/"core.wbx",out/"core.o")
+if (out/"core.wbx").stat().st_size > 4<<20:
+    raise ValueError("Unexpected large guest binary, check BSS layout")
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax (1.0 Rev. A)"},
-    version="0.6.1",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1096,4,4,8,32],
+    version="0.6.2",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1096,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=1280,height=768,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
@@ -100,7 +105,7 @@ class Package(zipfile.ZipFile):
         super().writestr(info,data,compress_type=zipfile.ZIP_DEFLATED)
     def write(self, path, name):
         self.writestr(name,path.read_bytes())
-with Package(out/"linuxloader-061.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
+with Package(out/"linuxloader-062.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
     z.write(out/"core.wbx","core.wbx")
     z.write(miniz/"LICENSE","miniz.txt")
     z.writestr("waterbox.config",json.dumps(cfg))

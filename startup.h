@@ -75,6 +75,13 @@ static void imported(U slot) {
   boot.ret = get(sp);
   for (int j = 0; j < 5; j++)
     boot.args[j] = get(sp + 4 + 4 * j);
+  if(hotd && boot.symbol[0]=='g' && boot.symbol[1]=='l' &&
+     boot.symbol[2]!='X' && boot.symbol[2]!='u'){
+    U result=0;
+    if(fastGL(boot.symbol,&result)){
+      r[0]=result;ip=pop();return;
+    }
+  }
   if (same(boot.symbol, "__libc_start_main")) {
     boot.main = get(sp + 4);
     boot.init = get(sp + 16);
@@ -175,45 +182,47 @@ static void imported(U slot) {
 }
 static void step(void) {
   ip = boot.pc;
-  if(ip-PROC_BASE<glCount){imported(ip);boot.pc=ip;return;}
-  if(ip==0xffffffa8){if(!vecDepth){boot.error=1;return;}sp+=vecStack[vecDepth-1].source?8:4;nextCtor();boot.pc=ip;return;}
-  if (ip == 0xffffffac) {
-    sortNext(1);
-    boot.pc = ip;
-    return;
-  }
-  if (ip == 0xffffffb0) {
-    sp += 4;
-    if (reshape) {
-      push(boot.height);
-      push(boot.width);
-      push(0xffffffb8);
-      boot.pc = reshape;
+  if(ip>=PROC_BASE){
+    if(ip-PROC_BASE<glCount){imported(ip);boot.pc=ip;return;}
+    if(ip==0xffffffa8){if(!vecDepth){boot.error=1;return;}sp+=vecStack[vecDepth-1].source?8:4;nextCtor();boot.pc=ip;return;}
+    if (ip == 0xffffffac) {
+      sortNext(1);
+      boot.pc = ip;
       return;
     }
-    push(0xffffffc0);
-    boot.pc = boot.display;
-    return;
-  }
-  if (ip == 0xffffffb8) {
-    sp += 8;
-    push(0xffffffc0);
-    boot.pc = boot.display;
-    return;
-  }
-  if (ip == 0xffffffc0 && boot.idle) {
-    push(0xffffffb4);
-    boot.pc = boot.idle;
-    return;
-  }
-  if (ip == 0xffffffb4 || ip == 0xffffffc0) {
-    yielded = 1;
-    return;
-  }
-  if (ip == 0xffffffd0 && current) {
-    yieldWorker();
-    boot.pc = ip;
-    return;
+    if (ip == 0xffffffb0) {
+      sp += 4;
+      if (reshape) {
+        push(boot.height);
+        push(boot.width);
+        push(0xffffffb8);
+        boot.pc = reshape;
+        return;
+      }
+      push(0xffffffc0);
+      boot.pc = boot.display;
+      return;
+    }
+    if (ip == 0xffffffb8) {
+      sp += 8;
+      push(0xffffffc0);
+      boot.pc = boot.display;
+      return;
+    }
+    if (ip == 0xffffffc0 && boot.idle) {
+      push(0xffffffb4);
+      boot.pc = boot.idle;
+      return;
+    }
+    if (ip == 0xffffffb4 || ip == 0xffffffc0) {
+      yielded = 1;
+      return;
+    }
+    if (ip == 0xffffffd0 && current) {
+      yieldWorker();
+      boot.pc = ip;
+      return;
+    }
   }
   if (ip >= boot.main && ip < boot.main + 0x14a)
     boot.stage = ip;
@@ -237,7 +246,15 @@ static void step(void) {
     size = 16;
     op = byte();
   }
-  if ((op < 64 && (op & 7) < 6) ||
+  if ((op==0x89 || op==0x8b) && size==32){
+    U m=byte(), k=m>>3&7;
+    if(m>=192){
+      if(op==0x89)r[m&7]=r[k];else r[k]=r[m&7];
+    }else{
+      U addr=ea(m);
+      if(op==0x89)writeop(m,addr,32,r[k]);else r[k]=get(addr);
+    }
+  } else if ((op < 64 && (op & 7) < 6) ||
       (op >= 128 && op <= 139 && op != 130 && op != 134 && op != 135) ||
       op == 0x8d || op == 0xc6 || op == 0xc7)
     integer(op, size);

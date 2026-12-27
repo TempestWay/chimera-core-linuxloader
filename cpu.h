@@ -39,6 +39,7 @@ static U alu(U f, U x, U y, U bits) {
   return flags(v, bits);
 }
 static int branch(U cc) {
+  if((cc&14)==4)return zf^(cc&1);
   U test[] = {of, cf, zf, cf | zf, sf, pf, sf ^ of, zf | (sf ^ of)};
   return test[(cc >> 1) & 7] ^ (cc & 1);
 }
@@ -63,6 +64,12 @@ static U readop(U m, U a, U bits) {
 }
 static void writeop(U m, U a, U bits, U x) {
   if (m < 192) {
+    // A normal dword store needs just one bounds check. Keep byte
+    // semantics at the very end of either guest region.
+    if(bits==32 && (a-BASE<=sizeof image-7 || a-STACK<=sizeof stack-7)){
+      put(a,x);
+      return;
+    }
     for (U i = 0; i < bits / 8; i++)
       *address(a + i) = x >> (8 * i);
     return;

@@ -6,7 +6,7 @@ from pathlib import Path
 import zipfile
 
 out = Path(__file__).resolve().parent / "build"
-core = out / "linuxloader-061.chimeraCore"
+core = out / "linuxloader-062.chimeraCore"
 
 
 def entry(path, slot):
@@ -15,12 +15,12 @@ def entry(path, slot):
     return dict(name=path.name, slot=slot, sha1=digest)
 
 
-def project(files, boot, lines=None):
+def project(files, boot, lines=None, *, package=core):
     if boot not in ("test", "normal"):
         raise ValueError(boot)
-    with zipfile.ZipFile(core) as z:
+    with zipfile.ZipFile(package) as z:
         cfg = json.loads(z.read("waterbox.config"))
-    desc = dict(name=cfg["coreName"], version=cfg["version"], sha1=entry(core, "")["sha1"])
+    desc = dict(name=cfg["coreName"], version=cfg["version"], sha1=entry(package, "")["sha1"])
     manifest = dict(title=cfg["systemNames"]["HOTD4"], core=desc, files=files,
                     settings=dict(game="HOTD4", boot=boot, renderer="opengl-hw"),
                     rerecords=0, firmware=[], coreCache=[], inputs=dict(columns=[]),

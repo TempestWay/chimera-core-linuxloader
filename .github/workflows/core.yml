@@ -53,12 +53,12 @@ jobs:
           python -m pip install Pillow
           python build.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -m py_compile originals.py abc_project.py hotd4_project.py verify_hotd4.py route_check.py verify_originals.py
+          python -m py_compile originals.py abc_project.py hotd4_project.py verify_hotd4.py bench_hotd4.py route_check.py verify_originals.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python ci/check.py
       - uses: actions/upload-artifact@v4
         with:
           name: linuxloader-${{ github.sha }}
-          path: build/linuxloader-061.chimeraCore
+          path: build/linuxloader-062.chimeraCore
           if-no-files-found: error
           retention-days: 7

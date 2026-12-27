@@ -158,6 +158,9 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
+  // The driver keeps the error until glGetError. Polling after each
+  // call doubles the number of crossings on HOTD4's immediate renderer.
+  if(hotd)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
   if (op == 188 && pendingError) {
@@ -186,6 +189,85 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
+static U texUnit;
+// Resolve common calls before scanning the general runtime and GL tables.
+// boot.args holds five i386 words. Other layouts still need marshalling.
+static int fastGL(const char *name,U *result){
+  if(!gpu || boot.error)return 0;
+  U op=0;
+  if(same(name,"glVertex3fv")||same(name,"glLoadMatrixf")||same(name,"glTexCoord2fv")){
+    U p=boot.args[0];
+    if(!glSpan(p,64))return 0;
+    B *ptr=address(p);
+    op=name[2]=='V'?1097:name[2]=='L'?960:1053;
+    checkedGL(op,(uint64_t)&ptr,0,0,0,0);
+    glCalls++;
+    return 1;
+  }
+  switch(name[2]){
+    case 'C':
+      if(same(name,"glClientActiveTexture")||same(name,"glClientActiveTextureARB")){
+        U unit=boot.args[0];
+        if(unit>=0x84c0 && unit<0x84c8)texUnit=unit-0x84c0;
+        op=1126;
+      }else if(same(name,"glColor4ub")||same(name,"glColorMask")){
+        B args[4];for(U i=0;i<4;i++)args[i]=boot.args[i];
+        *result=checkedGL(name[7]=='4'?887:135,(uint64_t)args,0,0,0,0);
+        glCalls++;return 1;
+      }
+      break;
+    case 'M':
+      if(same(name,"glMatrixMode"))op=974;
+      else if(same(name,"glMultiTexCoord2f")||same(name,"glMultiTexCoord2fARB"))op=1141;
+      break;
+    case 'F':if(same(name,"glFogf"))op=914;break;
+    case 'L':
+      if(same(name,"glLoadIdentity"))op=958;
+      else if(same(name,"glLightModeli"))op=950;
+      break;
+    case 'P':
+      if(same(name,"glPushMatrix"))op=1001;
+      else if(same(name,"glPopMatrix"))op=998;
+      break;
+    case 'U':
+      if(same(name,"glUseProgram")||same(name,"glUseProgramObjectARB"))op=264;
+      else if(same(name,"glUniform1i")||same(name,"glUniform1iARB"))op=239;
+      else if(same(name,"glUniform1f")||same(name,"glUniform1fARB"))op=238;
+      break;
+    case 'B':
+      if(same(name,"glBindTexture"))op=113;
+      else if(same(name,"glBlendFunc"))op=118;
+      else if(same(name,"glBegin"))op=854;
+      break;
+    case 'A':
+      if(same(name,"glActiveTexture")||same(name,"glActiveTextureARB"))op=100;
+      break;
+    case 'D':
+      if(same(name,"glDisable") && boot.args[0]!=0xc11)op=165;
+      else if(same(name,"glDepthFunc"))op=162;
+      else if(same(name,"glDepthMask"))op=163;
+      else if(same(name,"glDisableClientState"))op=1113;
+      else if(same(name,"glDisableVertexAttribArray")||same(name,"glDisableVertexAttribArrayARB"))op=166;
+      break;
+    case 'E':
+      if(same(name,"glEnable") && boot.args[0]!=0xc11)op=172;
+      else if(same(name,"glEnd"))op=899;
+      else if(same(name,"glEnableClientState"))op=1115;
+      else if(same(name,"glEnableVertexAttribArray")||same(name,"glEnableVertexAttribArrayARB"))op=173;
+      break;
+    case 'T':
+      if(same(name,"glTexParameteri"))op=230;
+      else if(same(name,"glTexParameterf"))op=228;
+      else if(same(name,"glTexEnvf"))op=1074;
+      else if(same(name,"glTexEnvi"))op=1076;
+      break;
+    case 'G':if(same(name,"glGetError"))op=188;break;
+  }
+  if(!op)return 0;
+  *result=checkedGL(op,(uint64_t)boot.args,0,0,0,0);
+  glCalls++;
+  return 1;
+}
 static int graphics(const char *name, U *result) {
   if (!gpu || name[0] != 'g' || name[1] != 'l')
     return 0;
@@ -197,6 +279,17 @@ static int graphics(const char *name, U *result) {
   } table[] = {
 #include "build/ops.inc"
   };
+  _Alignas(8) B block[128] = {0};
+  U pointerOp = same(name, "glSecondaryColorPointer") ? 1184
+                : same(name,"glFogCoordPointer") ? 1163
+                : same(name, "glVertexPointer")            ? 1125
+                : same(name, "glTexCoordPointer")        ? 1124
+                : same(name, "glColorPointer")           ? 1112
+                : same(name, "glNormalPointer")          ? 1120
+                : (same(name, "glVertexAttribPointerARB") || same(name,"glVertexAttribPointer")) ? 266
+                : same(name, "glDrawElements")           ? 170
+                                                         : 0;
+  if(hotd && pointerOp)goto arraysAndDraw;
   if(same(name,"glMultiDrawElementsEXT")||same(name,"glMultiDrawElements")){
     U type=get(sp+12),indices=get(sp+16),n=get(sp+20),old=sp;
     if(!n)return 1;
@@ -284,7 +377,7 @@ static int graphics(const char *name, U *result) {
     checkedGL(992,(uint64_t)&args,0,0,0,0);
     glCalls++;return 1;
   }
-  _Alignas(8) B block[128] = {0};
+
   if (same(name, "glTexImage2D") || same(name, "glTexSubImage2D") ||
       same(name, "glCompressedTexImage2D")) {
     struct {
@@ -486,18 +579,9 @@ static int graphics(const char *name, U *result) {
     name = "glDisableVertexAttribArray";
   if (same(name, "glClientActiveTextureARB"))
     name = "glClientActiveTexture";
-  static U texUnit;
   if(same(name,"glClientActiveTexture")&&a>=0x84c0&&a<0x84c8)texUnit=a-0x84c0;
-  if(same(name,"glVertexAttribPointer"))name="glVertexAttribPointerARB";
-  U pointerOp = same(name, "glSecondaryColorPointer") ? 1184
-                : same(name,"glFogCoordPointer") ? 1163
-                : same(name, "glVertexPointer")            ? 1125
-                : same(name, "glTexCoordPointer")        ? 1124
-                : same(name, "glColorPointer")           ? 1112
-                : same(name, "glNormalPointer")          ? 1120
-                : same(name, "glVertexAttribPointerARB") ? 266
-                : same(name, "glDrawElements")           ? 170
-                                                         : 0;
+arraysAndDraw:
+  ;
   // For client arrays hold only a guest offset and format until the draw.
   typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
   static Client arrays[29];
