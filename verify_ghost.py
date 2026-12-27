@@ -50,7 +50,8 @@ for name in ("eeprom.bin", "sram.bin"):
     assert (first/"nv"/name).read_bytes() == (second/"nv"/name).read_bytes()
 assert (first/"frame.tga").read_bytes() == (second/"frame.tga").read_bytes()
 
-lines = [neutral]*int(os.getenv("GHOST_FRAMES", "450"))
+# Keep the hardware-dependent post-Start check separate from the save test.
+lines = [neutral]*int(os.getenv("GHOST_FRAMES", "450" if os.getenv("GHOST_LONG") else "135"))
 for i in (65, 120):
     lines[i:i+3] = ["|    0,    0,.C......|"]*3
 for i in range(145, len(lines)-3, 75):
