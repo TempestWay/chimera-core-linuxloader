@@ -307,6 +307,7 @@ static int fastGL(const char *name,U *result){
   glCalls++;
   return 1;
 }
+#include "ghost_gl.h"
 static int graphics(const char *name, U *result) {
   if (!gpu || name[0] != 'g' || name[1] != 'l')
     return 0;
@@ -545,6 +546,18 @@ static int graphics(const char *name, U *result) {
         args.values[2] = a;
         args.values[3] = b;
       }
+      if(ghost && vectors[i].op==1267 && a==0x8620){
+        U size=0;
+        int rewritten=gsLighting(args.ptr,span,&size);
+        if(rewritten<0)return 0;
+        if(rewritten){
+          args.ptr=gsProgram;args.values[2]=size;
+          checkedGL(1267,(uint64_t)&args,0,0,0,0);
+          boot.glArg=glInt(0x864b);
+          if(boot.glArg!=~0u)return 0;
+          glCalls++;return 1;
+        }
+      }
       if (!boot.error)
         checkedGL(vectors[i].op,
                   (uint64_t)&args + (count == 0  ? 16
@@ -769,9 +782,12 @@ arraysAndDraw:
       q.target=0x8892;q.key=0x8764;q.out=&capacity;
       gpu(385,(uint64_t)&q,0,0,0,0);
       memcpy(boot.missing[1],&capacity,4);
-      if(len && len<sizeof boot.log){
-        q.target=vp;q.key=0x8628;q.out=boot.log;
+      if(len && len<sizeof gsProgram){
+        q.target=vp;q.key=0x8628;q.out=gsProgram;
         gpu(1252,(uint64_t)&q,0,0,0,0);
+        boot.glErr=gsFind(gsProgram,gsProgram+len,"# GSE bounded lighting")?1:2;
+        memcpy(boot.log,gsProgram,len<sizeof boot.log?len:sizeof boot.log);
+
       }
       return 0;
     }
