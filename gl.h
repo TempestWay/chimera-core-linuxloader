@@ -160,6 +160,14 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
+  if(ghost && boot.frames>=145 && (op==168 || op==170 || op==899 || op==152 || op==160)){
+    boot.glOp=op;
+    boot.glArg=boot.ret;
+    uint64_t value=gpu(op,ptr,b,c,d,e);
+    gpu(272,0,0,0,0,0);
+    boot.glOp=0;
+    return value;
+  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
@@ -291,7 +299,13 @@ static int fastGL(const char *name,U *result){
     U i=(op==166||op==173)?13+key:key==0x8074?0:key==0x8075?1:
       key==0x8076?2:key==0x845e?3:key==0x8457?4:key==0x8078?5+texUnit:31;
     if(i<29){
-      if(op==1113||op==166)ghostClients&=~(1u<<i);
+      if(op==1113||op==166){
+        ghostClients&=~(1u<<i);
+        if(ghostEnabled&(1u<<i)){
+          checkedGL(op,(uint64_t)&key,0,0,0,0);
+          ghostEnabled&=~(1u<<i);
+        }
+      }
       else ghostClients|=1u<<i;
       *result=0;
       return 1;
@@ -666,12 +680,14 @@ arraysAndDraw:
   // For client arrays hold only a guest offset and format until the draw.
   typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
   static Client arrays[29];
+  static U captured[29];
   if(gunGame && pointerOp && pointerOp!=170){
     if(pointerOp==266&&a>=16)return 0;
     U id=pointerOp==1125?0:pointerOp==1120?1:pointerOp==1112?2:pointerOp==1184?3:
          pointerOp==1163?4:pointerOp==1124?5+texUnit:13+a;
     Client *t=arrays+id;t->base=0;
     if(ghost){
+      captured[id]=vertexBuffer;
       if(vertexBuffer)ghostReady|=1u<<id;
       else ghostReady&=~(1u<<id);
     }
@@ -860,6 +876,20 @@ arraysAndDraw:
     } args = {a, data};
     if (!boot.error)
       checkedGL(code, (uint64_t)&args, 0, 0, 0, 0);
+    if(ghost && code==152){
+      // Deleting a bound buffer resets that binding in OpenGL, including
+      // references captured by pointers on the current vertex array.
+      for(U j=0;j<a;j++){
+        U id=get(b+4*j);if(!id)continue;
+        if(vertexBuffer==id)vertexBuffer=0;
+        if(indexBuffer==id)indexBuffer=0;
+        for(U i=0;i<29;i++)if(captured[i]==id){
+          captured[i]=0;
+          ghostReady&=~(1u<<i);
+        }
+      }
+      syncGhostArrays();
+    }
     if(gunGame && code==160 && boot.textureUpdates)
       for(U i=0;i<a;i++)forgetTexture(get(b+4*i));
     if (code == 190 && a == 0x8ca6 && get(b) == defaultTarget())
