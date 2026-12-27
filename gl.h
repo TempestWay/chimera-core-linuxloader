@@ -755,6 +755,26 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(ghost)syncGhostArrays();
+    // Stop before submitting the known failing scene draw. Inspect the
+    // active vertex program and light registers in the diagnostic domain.
+    if(ghost && pointerOp==170 && boot.ret==0x809e1f3 && boot.frames>=145){
+      U vp=0x8620,len=0,capacity=0;
+      struct {U target,key;void *out;} q={vp,0x8627,&len};
+      gpu(1253,(uint64_t)&q,0,0,0,0);
+      boot.glOp=gpu(475,(uint64_t)&vp,0,0,0,0);
+      boot.glArg=len;boot.glRet=high;
+      q.key=160;q.out=boot.lastRect;
+      gpu(1249,(uint64_t)&q,0,0,0,0);
+      memcpy(boot.missing,boot.lastRect,16);
+      q.target=0x8892;q.key=0x8764;q.out=&capacity;
+      gpu(385,(uint64_t)&q,0,0,0,0);
+      memcpy(boot.missing[1],&capacity,4);
+      if(len && len<sizeof boot.log){
+        q.target=vp;q.key=0x8628;q.out=boot.log;
+        gpu(1252,(uint64_t)&q,0,0,0,0);
+      }
+      return 0;
+    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
