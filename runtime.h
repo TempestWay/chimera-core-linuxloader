@@ -36,7 +36,7 @@ static void cabinetMode(U count,U list){
   put(mode+12,768<<16);put(mode+16,771|(778<<16));put(mode+20,795);
 }
 static int runtime(const char *name) {
-  static U completed[12],mainWait;
+  static U completed[12],mainWait,lockDepth[12],signalled;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
   if(shooter && IS("glXChooseFBConfigSGIX"))name="glXChooseFBConfig";
@@ -424,6 +424,21 @@ static int runtime(const char *name) {
   } else if(ghost && IS("dlsym")){
     if(a==1)result=pathIs(b,"sndoutputInit")?0xffffff50:
       pathIs(b,"sndoutputExec")?0xffffff54:pathIs(b,"sndoutputDestroy")?0xffffff58:guestSoundSymbol(b);
+  } else if((shooter==LGJ || shooter==LGJSP) &&
+            (IS("pthread_mutex_lock") || IS("pthread_mutex_unlock"))){
+    if(IS("pthread_mutex_lock"))lockDepth[current]++;
+    else{
+      if(lockDepth[current])lockDepth[current]--;
+      // Hand off queued condition signals as soon as the outer producer
+      // lock is released, even if the producer never reaches a swap.
+      if(!lockDepth[current] && signalled){
+        for(U i=1;i<=created;i++)if(signalled&(1u<<i)){
+          signalled&=~(1u<<i);
+          if(i==current || !tasks[i].wake || tasks[i].wake>boot.frames)continue;
+          r[0]=0;ip=pop();resumeWorker(i);return 1;
+        }
+      }
+    }
   } else if (IS("setenv") ||
              IS("getenv") || IS("dlopen") || IS("iopl") || IS("usleep") ||
              IS("kswap_collect") || IS("sched_yield") || IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
@@ -561,7 +576,7 @@ static int runtime(const char *name) {
     // Returning to a waiter inline can destroy the node being traversed.
     if((shooter==LGJ || shooter==LGJSP) && mainWait!=a){
       for(U i=1;i<=created;i++)if(tasks[i].wait==a){
-        tasks[i].wait=0;tasks[i].wake=boot.frames;
+        tasks[i].wait=0;tasks[i].wake=boot.frames;signalled|=1u<<i;
         if(IS("pthread_cond_signal"))break;
       }
     }else if(gunGame && current && mainWait==a){
@@ -581,7 +596,7 @@ static int runtime(const char *name) {
         resumeWorker(i);
         return 1;
       }
-    if(gunGame && current)completed[current]=a;
+    if(gunGame && current && shooter!=LGJ && shooter!=LGJSP)completed[current]=a;
   } else if (IS("pthread_attr_init") || IS("pthread_attr_destroy") ||
              IS("pthread_attr_setstacksize") ||
              IS("pthread_attr_setdetachstate") || IS("pthread_cond_init")) {
