@@ -11,6 +11,28 @@ static int fileIO(const char *name, U *result, U guestSp) {
   // Cabinet diagnostics are virtual files. No shell or host device access.
   static const char *const reports[]={"1048576\n","NVIDIA\n","Creative\n"};
   static U report,offset;
+  // Emulated cabinet network only. The address matches SIOCGIFADDR.
+  static const char *const network[]={
+    "121 dhcpcd-bin eth0\n","121\n",
+    "default 192.168.32.1 0.0.0.0 UG 0 0 0 eth0\n",
+    "eth0      Link encap:Ethernet\n          inet addr:192.168.32.200  Bcast:192.168.32.255  Mask:255.255.255.0\n",
+    "121\n","nameserver 192.168.32.1\n"
+  };
+  if(shooter==VF5 && same(name,"popen")){
+    const char *cmd[]={"pgrep -fl eth0","pgrep dhcpcd-bin","route","ifconfig eth0","busybox ps"};
+    for(U i=0;i<5;i++)if(pathIs(a,cmd[i])){
+      report=3+(i==4?0:i);offset=0;*result=197;return 1;
+    }
+  }
+  if(shooter==VF5 && same(name,"fgets") && n==197){
+    const char *s=report<3?reports[report]:network[report-3];
+    if(!b || !s[offset]){*result=0;return 1;}
+    U i=0;
+    while(i<b-1 && s[offset]){
+      B c=s[offset++];*address(a+i++)=c;if(c==10)break;
+    }
+    *address(a+i)=0;*result=a;return 1;
+  }
   if(gunGame && same(name,"popen")){
     offset=0;
     report=pathIs(a,"cat /proc/meminfo |grep MemTotal| awk '{print $2;}'")?0:
@@ -19,7 +41,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
   }
   if(gunGame && same(name,"pclose") && a==197){*result=0;return 1;}
   if(gunGame && same(name,"fread") && handle==197 && b){
-    const char *s=reports[report];
+    const char *s=report<3?reports[report]:network[report-3];
     U i=0;
     while(i/b<n && s[offset])*address(a+i++)=s[offset++];
     *result=i/b;return 1;
@@ -147,6 +169,10 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=lookupEntry(local);
     }
     U len=0;
+    if(shooter==VF5 && (same(path,"/var/run/dhcpcd-eth0.pid") || same(path,"/etc/resolv.conf"))){
+      U idx=same(path,"/etc/resolv.conf")?5:4;
+      id=MAX_ENTRIES+6+idx;while(network[idx][len])len++;
+    }
     if(gunGame)for(U k=0;k<3;k++)if(same(path,procPath[k])){
       id=MAX_ENTRIES+1+k;
       while(proc[k][len])len++;
@@ -214,7 +240,10 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if(!b || pos>=f->size)return 1;
     U count=f->size-pos;
     if(count>=b)count=b-1;
-    if(count>1048576 || !glSpan(a,count+1) || !readEntry(f->id,pos,address(a),count))return 0;
+    if(count>1048576 || !glSpan(a,count+1))return 0;
+    if(f->id==MAX_ENTRIES+10 || f->id==MAX_ENTRIES+11)
+      memcpy(address(a),network[f->id-MAX_ENTRIES-6]+pos,count);
+    else if(!readEntry(f->id,pos,address(a),count))return 0;
     U i=0;
     while(i<count && *address(a+i++)!=10){}
     *address(a+i)=0;f->pos+=i;*result=a;
@@ -275,7 +304,9 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if (!((bytes <= sizeof image && dst - BASE <= sizeof image - bytes) ||
           (bytes <= sizeof stack && dst - STACK <= sizeof stack - bytes)))
       return 0;
-    if(f->id==MAX_ENTRIES+5)memcpy(address(dst),pciCard+pos,bytes);
+    if(f->id==MAX_ENTRIES+10 || f->id==MAX_ENTRIES+11)
+      memcpy(address(dst),network[f->id-MAX_ENTRIES-6]+pos,bytes);
+    else if(f->id==MAX_ENTRIES+5)memcpy(address(dst),pciCard+pos,bytes);
     else if(f->id>MAX_ENTRIES && f->id<=MAX_ENTRIES+3)memcpy(address(dst),proc[f->id-MAX_ENTRIES-1]+pos,bytes);
     else if(!readEntry(f->id,pos,address(dst),bytes))return 0;
     if(f->adx==2){boot.voiceReads++;if(pos>=2048 && !boot.voiceStart)boot.voiceStart=boot.frames;boot.voiceEnd=pos+bytes;}
