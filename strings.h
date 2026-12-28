@@ -12,7 +12,9 @@ static U strsize(U obj) {
 }
 static void assign(U obj, U p, U n, int append) {
   U old = append ? strsize(obj) : 0;
-  if (old > 1048576 || n > 1048576 ||
+  // SBXX wraps entire binary scene tables in length-delimited strings.
+  U limit=shooter==VF5FS?8u<<20:1048576u;
+  if (old > limit || n > limit ||
       heap > BASE + sizeof image - old - n - 32) {
     boot.error = 1;
     return;

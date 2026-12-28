@@ -194,7 +194,7 @@ static int streamIO(const char *name,U *result){
     int ok=fileIO("fopen",&fd,0);boot.args[0]=saved;
     if(!ok || fd<100 || fd>=100+FILE_COUNT)return 1;
     File *f=handles+fd-100;U size=f->size,id=f->id;f->id=0;
-    if(size>1048576 || (shooter==VF5FS && id>MAX_ENTRIES))return 0;
+    if(size>(shooter==VF5FS?8u<<20:1048576u) || (shooter==VF5FS && id>MAX_ENTRIES))return 0;
     U p=allocateBlock(size+1);
     if(!p)return 0;
     if(size && !readEntry(id,0,address(p),size)){releaseBlock(p);return 0;}
@@ -208,7 +208,7 @@ static int streamIO(const char *name,U *result){
   if(shooter==VF5FS && string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1")){
     int fromString=prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1ERKSs");
     U p=fromString?get(b):0x8bb24f4,size=fromString?strsize(b):0;
-    if(size>1048576 || !glSpan(p,size+1))return 0;
+    if(size>(8u<<20) || !glSpan(p,size+1))return 0;
     *s=(InputStream){self,self+48,p,size,0};
     put(self,0x8bb26fc);put(self+4,0);put(self+8,0x8bb2618);
     put(self+12,p);put(self+16,p);put(self+20,p+size);
