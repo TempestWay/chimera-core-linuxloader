@@ -70,7 +70,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if (path[0] == '.' && path[1] == '/') path += 2;
     if(gunGame && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
     char normalized[128];
-    if(rambo){
+    if(rambo || shooter==LGJ || shooter==LGJSP){
       U j=0;
       for(U i=0;i<127 && path[i];i++){
         if(j && normalized[j-1]=='/'){
