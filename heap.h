@@ -26,7 +26,7 @@ static void releaseBlock(U ptr){
   U i=findBlock(ptr);
   if(i==blockCount||blocks[i].addr!=ptr||!blocks[i].used)return;
   blocks[i].used=0;
-  if(rambo || shooter==LGJ || shooter==LGJSP){
+  if(PAD_GAME || rambo || shooter==LGJ || shooter==LGJSP){
     U bin=sizeBin(blocks[i].capacity);
     freeNext[i]=bins[bin];bins[bin]=i+1;
     return;
@@ -41,7 +41,7 @@ static U allocateBlock(U len){
   if(len>sizeof image)goto exhausted;
   U align=ghost?31u:15u;
   U cap=((len?len:1)+align)&~align;
-  if(rambo || shooter==LGJ || shooter==LGJSP){
+  if(PAD_GAME || rambo || shooter==LGJ || shooter==LGJSP){
     U bin=sizeBin(cap),prev=0;
     for(U link=bins[bin];link && link<=blockCount;){
       Extent *e=blocks+link-1;

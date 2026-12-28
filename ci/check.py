@@ -8,7 +8,7 @@ with zipfile.ZipFile("build/linuxloader.chimeraCore") as z:
     assert cfg["kind"]=="game" and cfg["systemNames"][cfg["systemId"]]=="After Burner Climax (1.0 Rev. A)"
     assert cfg["machineSetting"]=="game"
     machines={m["id"]:m for m in cfg["machines"]}
-    assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4","HOTD4SP","HOTDEX","LGJ","LGJSP"}
+    assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4","HOTD4SP","HOTDEX","LGJ","LGJSP","OR2","VF5","VF5FS","VF5R","VT3"}
     assert machines["ABCLIMAX"]["input"]["name"]=="Flight"
     assert [m["label"] for m in cfg["machines"]]==sorted(cfg["systemNames"].values(),key=str.casefold)
     for key,width in (("LGJ",1360),("LGJSP",1024),("HOTD4SP",1024),("HOTDEX",1360)):
@@ -43,5 +43,5 @@ with zipfile.ZipFile("build/linuxloader.chimeraCore") as z:
     assert elf[:6]==b"\x7fELF\x02\x01" and elf[18:20]==b"\x3e\x00"
     for export in [b"GetSaveDataFileCount",b"GetSaveDataFileName",b"GetSaveDataFileSize",b"GetSaveDataFileBuffer",b"WindowRequest",b"WindowRequestBuffer",b"FrameAdvance",b"StateLoaded",b"SetGpuBridge",b"SetAxis",b"GetVideoWidth",b"GetVideoHeight",b"GetVideoBgra",b"Init"]:
         assert export+b"\0" in elf
-print("LinuxLoader eight-game package OK")
+print("LinuxLoader thirteen-game package OK")
 

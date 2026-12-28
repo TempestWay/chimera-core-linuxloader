@@ -420,7 +420,7 @@ static int runtime(const char *name) {
     result=1;
   } else if(ghost && (IS("alcGetError")||IS("alcProcessContext")||IS("alcDestroyContext")||
       IS("alGetError")||IS("alListener3f")||IS("alListenerfv")||IS("alSource3f")||IS("alSourcefv"))){
-  } else if(shooter && shooter<=HOTD4SP && IS("dlopen")){
+  } else if(shooter && shooter!=HOTDEX && IS("dlopen")){
     // Match the pinned loader's single-function libkswapapi.so in memory.
     if(a){
       U start=a;

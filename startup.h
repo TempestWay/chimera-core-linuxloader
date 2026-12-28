@@ -314,10 +314,13 @@ static void step(void) {
   if(shooter){
     static const U cabinet[][3]={
 #define CABINET(x) {x##_amDongleInit,x##_amDongleUpdate,x##_amDongleIsAvailable}
-      CABINET(LGJ),CABINET(LGJSP),CABINET(HOTD4SP),CABINET(HOTDEX),CABINET(EXTEST)
+      CABINET(LGJ),CABINET(LGJSP),CABINET(HOTD4SP),CABINET(HOTDEX),CABINET(EXTEST),
+      CABINET(OR2),CABINET(VF5),CABINET(VF5FS),CABINET(VF5R),CABINET(VT3),CABINET(ORTEST),CABINET(VTTEST)
 #undef CABINET
     };
-    const U *api=cabinet[shooter==HOTDEX && testBoot?4:shooter-1];init=api[0];update=api[1];available=api[2];
+    U idx=shooter==HOTDEX && testBoot?4:shooter-1;
+    if(PAD_GAME)idx=testBoot && shooter==OR2?10:testBoot && shooter==VT3?11:shooter;
+    const U *api=cabinet[idx];init=api[0];update=api[1];available=api[2];
   }
   if(!(gunGame && !rambo && !ghost && (!shooter || shooter==HOTD4SP) && testBoot) && (ip==init || ip==update || ip==available)){
     r[0]=ip==available;

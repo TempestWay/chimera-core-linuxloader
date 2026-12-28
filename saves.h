@@ -53,7 +53,7 @@ static void selectMachine(void){
   rambo=same(stringField(n,"game"),"RAMBO");
   ghost=same(stringField(n,"game"),"GSEVO");
   const char *id=stringField(n,"game");
-  shooter=same(id,"LGJ")?LGJ:same(id,"LGJSP")?LGJSP:same(id,"HOTD4SP")?HOTD4SP:same(id,"HOTDEX")?HOTDEX:0;
+  shooter=same(id,"LGJ")?LGJ:same(id,"LGJSP")?LGJSP:same(id,"HOTD4SP")?HOTD4SP:same(id,"HOTDEX")?HOTDEX:same(id,"OR2")?OR2:same(id,"VF5")?VF5:same(id,"VF5FS")?VF5FS:same(id,"VF5R")?VF5R:same(id,"VT3")?VT3:0;
   gunGame=shooter || ghost || rambo || same(stringField(n,"game"),"HOTD4");
 }
 static int loadSettingsAndSaves(void){
@@ -76,6 +76,7 @@ static int loadSettingsAndSaves(void){
     __syscall1(3,fd);
     if(!ok)return 0;
   }
+  if(PAD_GAME)return 1;
   if(shooter){
     const char *code=shooter==LGJ?"SBLU":shooter==LGJSP?"SBNR":shooter==HOTD4SP?"SBLS":"SBRC";
     if(!(seen&1))return 1;

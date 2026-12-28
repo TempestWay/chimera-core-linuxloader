@@ -68,9 +68,24 @@ static int fileIO(const char *name, U *result, U guestSp) {
         break;
     const char *path = boot.path;
     if (path[0] == '.' && path[1] == '/') path += 2;
-    if(gunGame && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
+    if(!PAD_GAME && gunGame && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
+    char rooted[160];
+    if(PAD_GAME){
+      const char *base=shooter==OR2?(testBoot?"or2g/disk0/JenTest/":"or2g/disk0/Jennifer/"):
+                       shooter==VT3?"vt3_Lindbergh/":"";
+      const char *mount="/home/disk0/";
+      U j=0;
+      while(mount[j] && path[j]==mount[j])j++;
+      if(!mount[j]){path+=j;base=shooter==OR2?"or2g/disk0/":"";}
+      if(*base && *path!='/'){
+        U len=0;
+        while(*base)rooted[len++]=*base++;
+        while(*path && len<159)rooted[len++]=*path++;
+        rooted[len]=0;path=rooted;
+      }
+    }
     char normalized[128];
-    if(rambo || shooter==LGJ || shooter==LGJSP || shooter==HOTD4SP){
+    if(PAD_GAME || rambo || shooter==LGJ || shooter==LGJSP || shooter==HOTD4SP){
       U j=0;
       for(U i=0;i<127 && path[i];i++){
         if(j && normalized[j-1]=='/'){
@@ -230,7 +245,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     U base=wide?boot.args[3]:n;
     uint64_t delta=wide?(b|((uint64_t)n<<32)):(uint64_t)(int32_t)b;
     uint64_t target=(base==2?f->size:base==1?pos:0)+delta;
-    if(base>2 || target>0x7fffffff)*result=~0u;
+    if(base>2 || target>(wide?0xffffffffull:0x7fffffffull))*result=~0u;
     else *result=f->pos=(U)target;
   }else if (same(name, "fseek")) {
     U off = (n == 2 ? f->size : n == 1 ? pos : 0) + b;

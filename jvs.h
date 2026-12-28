@@ -74,6 +74,19 @@ static int jvs(U p) {
       if (players > 2 || bytes > 4)
         return 0;
       out[w++] = (keys & 8) << 4;
+      if(PAD_GAME){
+        U buttons=((keys&1)<<7)|((keys&4)<<4),more=0;
+        if(shooter==OR2){
+          buttons|=((keys>>8)&1)*2+((keys>>9)&1);
+          more=(keys&1024)?128:0;
+        }else{
+          for(U bit=0;bit<6;bit++)if(keys&(16u<<bit))buttons|=32u>>bit;
+          more=(keys&1024)?128:0;
+        }
+        for(U player=0;player<players;player++)
+          for(U z=0;z<bytes;z++)out[w++]=player?0:z==0?buttons:z==1?more:0;
+        break;
+      }
       for (U j = 0; j < players; j++)
         for (U k = 0; k < bytes; k++)
           out[w++] = j        ? 0
@@ -98,6 +111,11 @@ static int jvs(U p) {
       if (count > 8)
         return 0;
       for (U j = 0; j < count; j++) {
+        if(shooter==OR2){
+          U pos=j==0?((keys&48)==16?0:(keys&48)==32?1023:512):
+                j==1 && (keys&64)?1023:j==2 && (keys&128)?1023:0;
+          out[w++]=pos>>2;out[w++]=pos<<6;continue;
+        }
         if(rambo && j<2){
           // Type 3 JVS has ten significant bits, left aligned in a 16-bit word.
           // Factory P1 calibration points from Controller Adjustment.

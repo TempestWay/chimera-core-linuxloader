@@ -20,7 +20,8 @@ static B image[896 << 20], stack[1048576];
 // independent downward-growing stacks below the GSE heap.
 enum { GS_STACK_BASE=0x0b000000, GS_STACK_SIZE=2<<20, GS_WORKERS=11 };
 static KEEP U gunGame, rambo, ghost, testBoot;
-enum { LGJ=1,LGJSP,HOTD4SP,HOTDEX };
+enum { LGJ=1,LGJSP,HOTD4SP,HOTDEX,OR2,VF5,VF5FS,VF5R,VT3 };
+#define PAD_GAME (shooter>=OR2)
 static KEEP U shooter;
 typedef struct { const char *path; U size,crc,profile; } GameElf;
 static const GameElf shooterElf[]={
@@ -29,14 +30,22 @@ static const GameElf shooterElf[]={
   {"elf/hod4M.elf",6584844,0x13e59583,0x7d6ab3e3},
   {"elf/hodexRI.elf",9544868,0xfb41ff26,0x20115a92},
   {"elf/hod4testM.elf",350736,0x302feb00,0xae47a9fc},
-  {"elf/hodextestR.elf",540827,0x0d33435b,0xd58a0053}
+  {"elf/hodextestR.elf",540827,0x0d33435b,0xd58a0053},
+  {"or2g/disk0/Jennifer/Jennifer",2729110,0x8d54e246,0x4debd5f0},
+  {"vf5",6001364,0xd409b70c,0x71722584},
+  {"vf5",12036888,0xab70901c,0x7cee1d81},
+  {"vf5",9879376,0xc3b2d2b0,0x079db39d},
+  {"vt3_Lindbergh/vt3_Lindbergh",6543267,0xc13848dd,0x55345ed0},
+  {"or2g/disk0/JenTest/JenTest",316848,0x81af5f1b,0x4ee20716},
+  {"vt3_Lindbergh/vt3_testmode",2778431,0xebd8dcce,0xdd7c4fea},
 };
 static const GameElf *selectedElf(void){
+  if(PAD_GAME)return shooterElf+(testBoot && shooter==OR2?11:testBoot && shooter==VT3?12:shooter+1);
   return shooterElf+shooter-1+(testBoot && shooter>=HOTD4SP?2:0);
 }
 static int aim[2];
-#define VIDEO_W (shooter==HOTD4SP||shooter==LGJSP?1024u:ghost?640u:rambo||shooter==LGJ||shooter==HOTDEX?1360u:gunGame?1280u:640u)
-#define VIDEO_H (gunGame && !ghost?768u:480u)
+#define VIDEO_W (shooter==OR2?800u:shooter==VT3?1360u:shooter==HOTD4SP||shooter==LGJSP?1024u:ghost?640u:rambo||shooter==LGJ||shooter==HOTDEX?1360u:gunGame?1280u:640u)
+#define VIDEO_H (gunGame && !ghost && shooter!=OR2?768u:480u)
 static U pixels[1360 * 768], keys;
 static int yielded, testEnded,ghostSwapped;
 static U frameStartSteps, framePolls, polling;
@@ -261,7 +270,18 @@ static int startGame(void) {
     put(sp+52,0x742d); // argv[1] = "-t"
   }
   put(sp + 4, sp + 32);
-  if(shooter){
+  if(PAD_GAME){
+    const char *exe=selectedElf()->path;
+    for(const char *q=exe;*q;q++)if(*q=='/')exe=q+1;
+    U dst=0xacd7400;
+    put(sp+4,dst);
+    while(*exe)*address(dst++)=*exe++;
+    *address(dst)=0;
+    if(shooter>=VF5 && shooter<=VF5R){
+      put(sp,testBoot?3:2);put(sp+8,0xacd7440);put(0xacd7440,0x73662d);
+      if(testBoot)put(sp+12,sp+52);
+    }
+  }else if(shooter){
     const char *exe=selectedElf()->path+(shooter>=HOTD4SP?4:0);
     if(shooter==HOTDEX){
       for(U i=0;i<19 && exe[i];i++)*address(sp+32+i)=exe[i];
@@ -320,7 +340,8 @@ static void runFrame(void) {
   // The two front-panel switches are active low.
   // Active-low monitor switches 4, 5 and 6 use the single panel size.
   U panelBits=gunGame && !ghost?0x9fc:0xf9c;
-  if(shooter==LGJ)panelBits=0x1fc; // 1360 x 768
+  if(shooter==OR2)panelBits=0xdfc;
+  if(shooter==LGJ || shooter==VT3)panelBits=0x1fc; // 1360 x 768
   if(shooter==LGJSP || shooter==HOTD4SP)panelBits=0xbfc; // 1024 x 768
   ports[0x538] = panelBits & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
   if (yielded) {
