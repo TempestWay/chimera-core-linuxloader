@@ -359,13 +359,22 @@ static int runtime(const char *name) {
   }else if(shooter && (IS("mkdir")||IS("creat")||IS("unlink")||IS("remove")||IS("fork")))result=~0u;
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if((rambo || shooter==VT3) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VT3 || shooter==VF5R) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
   }else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base6unhookEv")){
     U next=get(a),prev=get(a+4);
     put(next+4,prev);put(prev,next);
+  }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEE9_M_mutateEjjj")){
+    U src=get(a),len=strsize(a),insert=boot.args[3];
+    if(b>len || n>len-b || insert>262144 || len>262144 || !glSpan(src,4*len+4))return 0;
+    U size=len-n+insert,p=allocateBlock(4*size+16);
+    if(!p)return 0;
+    put(p,size);put(p+4,size);put(p+8,0);
+    memcpy(address(p+12),address(src),4*b);
+    memcpy(address(p+12+4*(b+insert)),address(src+4*(b+n)),4*(len-b-n));
+    put(p+12+4*size,0);put(a,p+12);
   }else if((rambo||ghost||shooter) && IS("_ZNSs9_M_mutateEjjj")){
     U src=get(a),len=strsize(a),insert=boot.args[3];
     if(b>len || n>len-b || insert>1048576 || len>1048576)return 0;

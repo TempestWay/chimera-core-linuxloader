@@ -126,6 +126,16 @@ static int fileIO(const char *name, U *result, U guestSp) {
       }
     }
     U id=lookupEntry(path);
+    if(!id && shooter==OR2 && !testBoot){
+      const char *leaf=boot.path;
+      U j=0;
+      while(j<8 && ((leaf[j]>='0' && leaf[j]<='9') || (leaf[j]>='a' && leaf[j]<='f')))j++;
+      if(j==8 && same(leaf+j,".fp")){
+        char shader[64]="or2g/disk0/Jennifer/shader/fs/psd/";
+        U start=0;while(shader[start])start++;
+        memcpy(shader+start,leaf,12);id=lookupEntry(shader);
+      }
+    }
     if(gunGame && !id){
       const char *root="/usr/lib/boot/";
       U i=0;
@@ -141,7 +151,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=MAX_ENTRIES+1+k;
       while(proc[k][len])len++;
     }
-    if((shooter==LGJ || shooter==LGJSP) && same(path,"/proc/bus/pci/01/00.0")){
+    if((shooter==LGJ || shooter==LGJSP || shooter==VT3) && same(path,"/proc/bus/pci/01/00.0")){
       id=MAX_ENTRIES+5;len=sizeof pciCard;
     }
     if(gunGame && same(path,"/var/tmp/warning")){

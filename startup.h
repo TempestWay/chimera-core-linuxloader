@@ -277,6 +277,11 @@ static void step(void) {
       return;
     }
   }
+  // Rev A desktop cabinet, as in LinuxLoader's skipOutrunCabinetCheck.
+  // Digital steering has neither motor feedback nor a moving seat.
+  if(shooter==OR2 && !testBoot && (ip==0x08103eaa || ip==0x08105d88)){
+    r[0]=1;boot.pc=pop();return;
+  }
   if (ip >= boot.main && ip < boot.main + 0x14a)
     boot.stage = ip;
   if (ip == 0x815375a || ip == 0x815377e || ip == 0x8153854)

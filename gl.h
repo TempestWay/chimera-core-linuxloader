@@ -373,6 +373,7 @@ static int graphics(const char *name, U *result) {
     static const struct {const char *alias,*base;} extensions[]={
       {"glGenProgramsNV","glGenProgramsARB"},{"glDeleteProgramsNV","glDeleteProgramsARB"},
       {"glGenOcclusionQueriesNV","glGenQueries"},{"glGetOcclusionQueryuivNV","glGetQueryObjectuiv"},
+      {"glClampColorARB","glClampColor"},
       {"glBlendColorEXT","glBlendColor"},{"glBlendEquationEXT","glBlendEquation"},
       {"glBlendEquationSeparateEXT","glBlendEquationSeparate"},{"glBlendFuncSeparateEXT","glBlendFuncSeparate"},
       {"glCompressedTexImage2DARB","glCompressedTexImage2D"},
