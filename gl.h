@@ -189,7 +189,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-#define MIXED_ARRAYS (ghost || shooter==OR2 || (shooter==VF5 && !testBoot))
+#define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS) && !testBoot))
 static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
@@ -798,6 +798,40 @@ arraysAndDraw:
   typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
   static Client arrays[29];
   static U captured[29];
+  // SBXX draws overlays inside glPushClientAttrib / glPopClientAttrib.
+  // Restore the emulated array state alongside the driver's saved pointers.
+  if(shooter==VF5FS && !testBoot && (same(name,"glPushClientAttrib") || same(name,"glPopClientAttrib"))){
+    typedef struct {
+      U mask,unit,clients,ready,enabled,vertex,index,configured,base,format,stride,size;
+      Client arrays[29];U captured[29];
+    } Snapshot;
+    static Snapshot stackGL[16];
+    static U depth;
+    if(same(name,"glPushClientAttrib")){
+      if(depth==16)return 0;
+      Snapshot *s=stackGL+depth++;
+      s->mask=a;
+      if(a&2){
+        s->unit=texUnit;s->clients=ghostClients;s->ready=ghostReady;s->enabled=ghostEnabled;
+        s->vertex=vertexBuffer;s->index=indexBuffer;s->configured=arrayConfigured;
+        s->base=clientBase;s->format=clientFormat;s->stride=clientStride;s->size=clientSize;
+        memcpy(s->arrays,arrays,sizeof arrays);memcpy(s->captured,captured,sizeof captured);
+      }
+      checkedGL(1123,(uint64_t)&a,0,0,0,0);
+    }else{
+      if(!depth)return 0;
+      Snapshot *s=stackGL+--depth;
+      checkedGL(1121,0,0,0,0,0);
+      if(s->mask&2){
+        texUnit=s->unit;ghostClients=s->clients;ghostReady=s->ready;ghostEnabled=s->enabled;
+        vertexBuffer=s->vertex;indexBuffer=s->index;arrayConfigured=s->configured;
+        clientBase=s->base;clientFormat=s->format;clientStride=s->stride;clientSize=s->size;
+        for(U i=0;i<29;i++)s->arrays[i].vbo=arrays[i].vbo;
+        memcpy(arrays,s->arrays,sizeof arrays);memcpy(captured,s->captured,sizeof captured);
+      }
+    }
+    glCalls++;return 1;
+  }
   if(gunGame && pointerOp && pointerOp!=170){
     if(pointerOp==266&&a>=16)return 0;
     U id=pointerOp==1125?0:pointerOp==1120?1:pointerOp==1112?2:pointerOp==1184?3:
