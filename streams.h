@@ -91,6 +91,7 @@ static int streamIO(const char *name,U *result){
     U p=get(b),size=strsize(b);
     if(size>1048576 || !glSpan(p,size+1))return 0;
     *s=(InputStream){self,self+36,p,size,0};
+    put(0x89a70ac,0x89a6f8c);put(0x89a70b0,0x89a6fa0);
     put(0x89a6f80,36);put(self,0x89a6f8c);put(self+4,0);
     put(self+12,p);put(self+16,p);put(self+20,p+size);
     put(self+24,0);put(self+28,0);put(self+32,0);

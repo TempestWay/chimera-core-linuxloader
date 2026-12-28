@@ -366,6 +366,13 @@ static int runtime(const char *name) {
   }else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base6unhookEv")){
     U next=get(a),prev=get(a+4);
     put(next+4,prev);put(prev,next);
+  }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEEC1EPKwRKS1_")){
+    U len=0;
+    while(len<262144 && !boot.error && get(b+4*len))len++;
+    if(boot.error || len==262144 || !glSpan(b,len*4+4))return 0;
+    U p=allocateBlock(len*4+16);if(!p)return 0;
+    put(p,len);put(p+4,len);put(p+8,0);
+    memcpy(address(p+12),address(b),len*4+4);put(a,p+12);result=a;
   }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEEC1ERKS2_")){
     U len=strsize(b),src=get(b);
     if(len>262144 || !glSpan(src,len*4+4))return 0;
@@ -807,7 +814,7 @@ static int runtime(const char *name) {
       "GL_ARB_multitexture GL_ARB_vertex_buffer_object GL_ARB_vertex_program "
       "GL_ARB_fragment_program GL_EXT_texture_compression_s3tc GL_EXT_framebuffer_object "
       "GL_ARB_shader_objects GL_ARB_vertex_shader GL_ARB_fragment_shader GL_ARB_texture_rectangle"};
-    if((shooter==LGJ || shooter==LGJSP) && a==0x1f03){
+    if((shooter==LGJ || shooter==LGJSP || shooter==VT3) && a==0x1f03){
       const char extra[]=" GL_ARB_depth_texture GL_ARB_shadow GL_ARB_texture_non_power_of_two"
         " GL_ARB_texture_float GL_ARB_half_float_pixel GL_EXT_packed_depth_stencil"
         " GL_EXT_texture_filter_anisotropic GL_NV_gpu_program_parameters";
@@ -978,6 +985,16 @@ static int runtime(const char *name) {
   } else if(PAD_GAME && IS("_ZNSsC1EPKcjRKSaIcE")){
     if(n && !glSpan(b,n))return 0;
     assign(a,b,n,0);result=a;
+  } else if(PAD_GAME && IS("_ZNSs7replaceEN9__gnu_cxx17__normal_iteratorIPcSsEES2_jc")){
+    U src=get(a),size=strsize(a),count=boot.args[3];
+    if(size>1048576 || b<src || n<b || n-src>size || count>1048576-size || !glSpan(src,size+1))return 0;
+    U len=size-(n-b)+count,p=allocateBlock(len+13);
+    if(!p)return 0;
+    put(p,len);put(p+4,len);put(p+8,0);
+    memcpy(address(p+12),address(src),b-src);
+    memset(address(p+12+(b-src)),boot.args[4]&255,count);
+    memcpy(address(p+12+(b-src)+count),address(n),size-(n-src)+1);
+    put(a,p+12);result=a;
   } else if(PAD_GAME && IS("_ZNSs7replaceEjjPKcj")){
     U size=strsize(a),src=get(a),data=boot.args[3],len=boot.args[4];
     if(b>size || size>1048576 || len>1048576-size || (len && !glSpan(data,len)))return 0;
