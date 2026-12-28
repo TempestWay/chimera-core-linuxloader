@@ -161,6 +161,14 @@ static int streamIO(const char *name,U *result){
     if(take<n)put(s->ios+20,6);
     return 1;
   }
+  if(shooter==VF5 && same(name,"_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_")){
+    // Formatted char extraction reads one separator, skipping whitespace.
+    if(!glSpan(b,1))return 0;
+    while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
+    if(s->pos==s->size)put(s->ios+20,6);
+    else *address(b)=*address(s->data+s->pos++);
+    return 1;
+  }
   if(prefix(name,"_ZStrsIcSt11char_traitsIcESaIcEE")){
     while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
     U first=s->pos;
