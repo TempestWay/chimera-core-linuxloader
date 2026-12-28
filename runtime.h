@@ -1613,7 +1613,7 @@ static int runtime(const char *name) {
       U x, y, w, h, format, type;
       U *ptr;
     } read = {0, 0, SURFACE_W, VIDEO_H, 0x80e1, 0x1401, raw};
-    gpu(217, (uint64_t)&read, 0, 0, 0, 0);
+    if(shooter!=VF5FS || boot.frames<1998 || boot.frames>2002)gpu(217, (uint64_t)&read, 0, 0, 0, 0);
     U origin=0;
     if(SURFACE_W>VIDEO_W){
       // Preserve both halves for LoadState. Show the other projector when
