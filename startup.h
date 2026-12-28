@@ -245,6 +245,17 @@ static void step(void) {
   if (ip == 0x815375a || ip == 0x815377e || ip == 0x8153854)
     boot.menu++;
   // Test mode on HOTD4 is a different ELF with its own device calls.
+  if(shooter && shooter<=HOTD4SP && (!testBoot || shooter!=HOTD4SP)){
+    // These builds statically link the XFree86 video mode client.
+    U getModes=shooter==LGJ?0x84f6941:shooter==LGJSP?0x851cca5:0x83c6b19;
+    if(ip==getModes){
+      cabinetMode(get(sp+12),get(sp+16));r[0]=1;boot.pc=pop();return;
+    }
+    if((shooter==LGJ && (ip==0x84f7865||ip==0x84f811b)) ||
+       (shooter==LGJSP && (ip==0x851dbc9||ip==0x851e47f))){
+      r[0]=1;boot.pc=pop();return;
+    }
+  }
   if(rambo){
     if(ip==RAMBO_amDongleUserInfoEx){
       put(get(sp+12),0x4c514253);
@@ -310,7 +321,7 @@ static void step(void) {
     switch (op) {
     case 0xcd:
       // i386 gettid, scoped to the emulated scheduler.
-      if((rambo||ghost) && byte()==0x80 && r[0]==224)r[0]=current+1;
+      if((rambo||ghost||shooter) && byte()==0x80 && r[0]==224)r[0]=current+1;
       else boot.error=2;
       break;
     case 0x68:

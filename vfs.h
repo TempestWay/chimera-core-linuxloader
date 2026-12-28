@@ -27,8 +27,8 @@ static int fileIO(const char *name, U *result) {
   static int warning;
   // Directory cursors traverse only the original mounted ZIP.
   static struct {char prefix[128];U pos,len;} dirs[8];
-  int dir=rambo && same(name,"opendir");
-  if(rambo && (same(name,"readdir")||same(name,"closedir"))){
+  int dir=(rambo||shooter) && same(name,"opendir");
+  if((rambo||shooter) && (same(name,"readdir")||same(name,"closedir"))){
     U k=a-210;
     if(k>=8 || !dirs[k].len)return 0;
     if(same(name,"closedir")){dirs[k].len=0;return 1;}
@@ -46,7 +46,7 @@ static int fileIO(const char *name, U *result) {
     }
     return 1;
   }
-  if(rambo && same(name,"fnmatch")){
+  if((rambo||shooter) && same(name,"fnmatch")){
     U pat=a,s=b,star=0,retry=0;
     for(U steps=0;steps<4096;steps++){
       B c=*address(pat),v=*address(s);
@@ -142,7 +142,7 @@ static int fileIO(const char *name, U *result) {
     }
     return 0;
   }
-  if((rambo||ghost) && same(name,"fgets"))handle=n;
+  if((rambo||ghost||shooter) && same(name,"fgets"))handle=n;
   if(handle<100 || handle>=100+FILE_COUNT || !handles[handle-100].id)return 0;
   U j=handle-100, pos=handles[j].pos;
   File *f=&handles[j];
@@ -152,7 +152,7 @@ static int fileIO(const char *name, U *result) {
     *result=n;
   else if (f->id==MAX_ENTRIES+4 && same(name,"fsync"))
     *result=0;
-  else if((rambo||ghost) && same(name,"fgets")){
+  else if((rambo||ghost||shooter) && same(name,"fgets")){
     if(!b || pos>=f->size)return 1;
     U count=f->size-pos;
     if(count>=b)count=b-1;

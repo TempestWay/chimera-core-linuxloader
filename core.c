@@ -220,7 +220,7 @@ static int resolve(U slot) {
     U name = dynamic[5] + get(dynamic[6] + 16 * (info >> 8));
     for (U j = 0; j < sizeof boot.symbol - 1; j++) {
       boot.symbol[j] = *address(name + j);
-      if ((rambo||ghost) && j==sizeof boot.symbol-2)boot.symbol[j]=0;
+      if ((rambo||ghost||shooter) && j==sizeof boot.symbol-2)boot.symbol[j]=0;
       if (!boot.symbol[j])
         return !boot.error;
     }
@@ -326,7 +326,7 @@ static void runFrame(void) {
   boot.mask = get(0xa0a1804);
   if((rambo||ghost||shooter) && boot.error){
     for(U i=0;i<8;i++)boot.controls[0][i]=r[i];
-    for(U i=0;i<56;i++)boot.controls[1+i/8][i%8]=get(sp+4*i);
+    for(U i=0;i<56 && glSpan(sp+4*i,4);i++)boot.controls[1+i/8][i%8]=get(sp+4*i);
   }else if(gunGame)for(U i=0;i<=created;i++){
     boot.controls[i/2][i%2*4]=tasks[i].pc;
     boot.controls[i/2][i%2*4+1]=tasks[i].wake;

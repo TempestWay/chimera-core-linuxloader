@@ -27,11 +27,53 @@ static int prefix(const char *a, const char *b) {
 }
 #include "streams.h"
 #include "ghost.h"
+static void cabinetMode(U count,U list){
+  U mode=0xacd6000,w=VIDEO_W;
+  put(count,1);put(list,mode+64);put(mode+64,mode);
+  put(mode,85500);put(mode+4,w|((w+64)<<16));put(mode+8,(w+176)|(1792<<16));
+  put(mode+12,768<<16);put(mode+16,771|(778<<16));put(mode+20,795);
+}
 static int runtime(const char *name) {
   static U completed[12],mainWait;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
-  if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
+  if(shooter && IS("open64"))name="open";
+  if(shooter && (IS("__register_frame_info_bases")||IS("__deregister_frame_info_bases")||
+        IS("dlclose")||IS("XLockDisplay")||IS("XUnlockDisplay")||IS("XSetErrorHandler")||
+        IS("XGrabKeyboard")||IS("pthread_mutex_trylock")||IS("pthread_key_delete")||
+        IS("cfmakeraw")||IS("cfsetispeed")||IS("cfsetospeed")||IS("cfsetspeed")||
+        IS("cfgetispeed")||IS("cfgetospeed"))){}
+  else if(shooter && (IS("tcgetattr")||IS("tcsetattr")||IS("tcdrain"))){
+    if(a==~0u)result=~0u;
+    else if(IS("tcgetattr") && glSpan(b,60))memset(address(b),0,60);
+  }else if(shooter && IS("write") && a<=2)result=n;
+  else if(shooter && (IS("fputc")||IS("fputs")||IS("vfprintf")))result=IS("fputc")?a:0;
+  else if(shooter && (IS("getpid")||IS("XInitThreads")||IS("XInternAtom")||IS("XSetWMProtocols")||
+          IS("XStoreName")||IS("XSetWMProperties")||IS("XParseColor")||IS("XCreatePixmapFromBitmapData")||
+          IS("XFreeCursor")||IS("XSetCloseDownMode")||IS("XAutoRepeatOn")||IS("XStringListToTextProperty")))result=1;
+  else if(shooter && IS("XKeysymToKeycode"))result=b&255;
+  else if(shooter && IS("pthread_equal"))result=a==b;
+  else if(shooter && IS("pthread_key_create")){
+    static U key;if(key>=32)return 0;put(a,key++);
+  }else if(shooter && (IS("pthread_setspecific")||IS("pthread_getspecific"))){
+    static U tls[12][32];if(a>=32)return 0;
+    if(IS("pthread_setspecific"))tls[current][a]=b;else result=tls[current][a];
+  }else if(shooter && IS("posix_memalign")){
+    if(!b || b>65536 || (b&(b-1)) || n>sizeof image-b)return 0;
+    U ptr=allocateBlock(n+b);put(a,(ptr+b-1)&~(b-1));
+  }else if(shooter && IS("memalign")){
+    if(!a || a>65536 || (a&(a-1)) || b>sizeof image-a)return 0;
+    result=(allocateBlock(b+a)+a-1)&~(a-1);
+  }else if(shooter && IS("getcwd")){
+    if(b<15)return 0;
+    memcpy(address(a),"/usr/lib/boot",14);result=a;
+  }else if(shooter && IS("setlocale")){
+    result=0xacd7000;put(result,67);
+  }else if(shooter && IS("strdup")){
+    U size=0;while(size<65535 && *address(a+size))size++;
+    result=allocateBlock(size+1);memcpy(address(result),address(a),size+1);
+  }else if(shooter && (IS("mkdir")||IS("creat")||IS("unlink")||IS("remove")||IS("fork")))result=~0u;
+  else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
   }else if(rambo && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
@@ -401,14 +443,11 @@ static int runtime(const char *name) {
     boot.width=boot.args[4];boot.height=get(sp+24);
     if(!screen && !makeScreen())return 0;
     result=1;
-  }else if(rambo && IS("XF86VidModeGetAllModeLines")){
+  }else if((rambo||shooter) && IS("XF86VidModeGetAllModeLines")){
     // i386 XF86VidModeModeInfo, 1360x768 at 60 Hz.
-    U mode=0xacd6000;
-    put(n,1);put(boot.args[3],mode+64);put(mode+64,mode);
-    put(mode,85500);put(mode+4,1360|(1424<<16));put(mode+8,1536|(1792<<16));
-    put(mode+12,768<<16);put(mode+16,771|(778<<16));put(mode+20,795);
+    cabinetMode(n,boot.args[3]);
     result=1;
-  }else if(rambo && (IS("XF86VidModeSwitchToMode")||IS("XF86VidModeSetViewPort"))){
+  }else if((rambo||shooter) && (IS("XF86VidModeSwitchToMode")||IS("XF86VidModeSetViewPort"))){
     result=1;
   }else if(gunGame && (IS("XPending")||IS("XGrabPointer"))){
     result=0;
