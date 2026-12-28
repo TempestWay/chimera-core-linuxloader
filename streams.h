@@ -1,6 +1,18 @@
 // Guest libstdc++ input streams. Data stays in the emulated heap.
 typedef struct {U self,ios,data,size,pos;} InputStream;
 static InputStream streams[16];
+static int vfStringBuffer(U a,U b){
+    put(a+44,b);
+    U p=get(a+80),end=p+strsize(a+80);
+    if(b&8){
+      U i=0;while(i<16 && streams[i].self && streams[i].self!=a-8)i++;
+      if(i==16 || end<p || !glSpan(p,end-p+1))return 0;
+      streams[i]=(InputStream){a-8,a+84,p,end-p,0};
+    }
+    put(a+16,p);put(a+20,p);put(a+24,end);
+    put(a+28,p);put(a+32,p);put(a+36,end);
+    return 1;
+}
 static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
@@ -22,6 +34,10 @@ static int streamIO(const char *name,U *result){
     }
     put(a+20,0);return 1;
   }
+  if(shooter==VF5 && same(name,"_ZNSt8ios_baseD2Ev")){
+    for(U i=0;i<16;i++)if(streams[i].ios==a)streams[i]=(InputStream){0};
+    return 1;
+  }
   if(same(name,"_ZNSt8ios_baseD2Ev")||same(name,"_ZNSt6localeD1Ev")||
      same(name,"_ZNSt12__basic_fileIcED1Ev")||same(name,"_ZNSiD1Ev")||
      same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEEC1Ev"))return 1;
@@ -33,16 +49,7 @@ static int streamIO(const char *name,U *result){
   }
   // VF5 uses the older GLIBCPP layout: a string at stringbuf+80.
   if(shooter==VF5 && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
-    put(a+44,b);
-    U p=get(a+80),end=p+strsize(a+80);
-    if(b&8){
-      U i=0;while(i<16 && streams[i].self && streams[i].self!=a-8)i++;
-      if(i==16 || end<p || !glSpan(p,end-p+1))return 0;
-      streams[i]=(InputStream){a-8,a+84,p,end-p,0};
-    }
-    put(a+16,p);put(a+20,p);put(a+24,end);
-    put(a+28,p);put(a+32,p);put(a+36,end);
-    return 1;
+    return vfStringBuffer(a,b);
   }
   if(shooter==VF5 && same(name,"_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")){
     assign(a,get(b+80),strsize(b+80),0);*result=a;return 1;

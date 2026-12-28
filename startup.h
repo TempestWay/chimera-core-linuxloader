@@ -277,17 +277,6 @@ static void step(void) {
       return;
     }
   }
-  // VF5's inline istringstream calls basic_stringbuf::seekoff via the
-  // i386 copy relocation before the first formatted extraction.
-  if(shooter==VF5 && ip==0x807eb2b && r[0]==0x85f7928){
-    U buf=get(sp),self=buf-8,p=get(buf+80),len=get(p-12);
-    if(len>1048576 || !glSpan(p,len+1)){boot.error=1;return;}
-    U i=0;while(i<16 && streams[i].self && streams[i].self!=self)i++;
-    if(i==16){boot.error=1;return;}
-    streams[i]=(InputStream){self,self+92,p,len,0};
-    put(buf+16,p);put(buf+20,p);put(buf+24,p+len);
-    r[0]=buf;boot.pc=ip+3;return;
-  }
   // Rev A desktop cabinet, as in LinuxLoader's skipOutrunCabinetCheck.
   // Digital steering has neither motor feedback nor a moving seat.
   if(shooter==OR2 && !testBoot && (ip==0x08103eaa || ip==0x08105d88)){
@@ -862,6 +851,12 @@ static void step(void) {
         x = readop(m, a, 32);
       if (m == 0x25 && a>=get(dynamic[23]) && (a-get(dynamic[23]))/4<boot.imports)
         imported(a);
+      else if(shooter==VF5 && k==2 && m<192 && a==0x85f7928+0x38){
+        // Inline GLIBCPP stringbuf setup dispatches through its shared vtable.
+        U buf=get(sp);
+        if(get(buf)!=0x85f7928 || !vfStringBuffer(buf,get(buf+44)))boot.error=1;
+        else r[0]=buf;
+      }
       else if (k == 2 || k == 4) {
         if (k == 2)
           push(ip);
