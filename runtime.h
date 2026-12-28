@@ -27,6 +27,7 @@ static int prefix(const char *a, const char *b) {
 }
 #include "streams.h"
 #include "ghost.h"
+#include "ride.h"
 static void cabinetMode(U count,U list){
   U mode=0xacd6000,w=VIDEO_W;
   put(count,1);put(list,mode+64);put(mode+64,mode);
@@ -38,7 +39,28 @@ static int runtime(const char *name) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
   if(shooter && IS("open64"))name="open";
-  if(shooter && (IS("__register_frame_info_bases")||IS("__deregister_frame_info_bases")||
+  if((shooter==LGJSP||shooter==HOTD4SP) && IS("open") && pathIs(a,"/dev/ttyS0"))result=RIDE;
+  else if(shooter && a==RIDE && (IS("read")||IS("write")))result=rideIO(IS("write"),b,n);
+  else if(shooter && a==RIDE && (IS("tcflush")||IS("close")||IS("fcntl")||IS("ioctl"))){
+    if(IS("ioctl") && b==0x541b && n)put(n,22-ridePos);
+  }else if(shooter && IS("select") && a==RIDE+1)result=1;
+  else if(shooter && IS("realpath")){
+    U pos=0;result=b?b:allocateBlock(4096);
+    if(!result || !glSpan(result,256))return 0;
+    if(*address(a)!='/'){
+      memcpy(address(result),"/usr/lib/boot/",14);pos=14;
+      if(*address(a)=='.'&&*address(a+1)=='/')a+=2;
+    }
+    if(*address(a)=='.'&&!*address(a+1)){if(pos)pos--;}
+    else for(;pos<255 && *address(a);pos++,a++)*address(result+pos)=*address(a);
+    *address(result+pos)=0;
+  }else if(shooter==HOTDEX && IS("_ZN17CriSmpSoundOutput6CreateEv")){
+    result=0xacd8000;put(result,result+32);
+    for(U j=0;j<8;j++)put(result+32+j*4,0xffffff60+j*4);
+  }else if(shooter==HOTDEX && IS("PSMALSA_Create"))result=0xacd8100;
+  else if(shooter==HOTDEX && IS("PSMALSA_SetNotifyCallback")){gsCallback=b;gsContext=n;}
+  else if(shooter==HOTDEX && (IS("PSMALSA_Start")||IS("PSMALSA_Stop")||IS("PSMALSA_Destroy")||IS("PSMALSA_ExecuteMain"))){}
+  else if(shooter && (IS("__register_frame_info_bases")||IS("__deregister_frame_info_bases")||
         IS("dlclose")||IS("XLockDisplay")||IS("XUnlockDisplay")||IS("XSetErrorHandler")||
         IS("XGrabKeyboard")||IS("pthread_mutex_trylock")||IS("pthread_key_delete")||
         IS("cfmakeraw")||IS("cfsetispeed")||IS("cfsetospeed")||IS("cfsetspeed")||

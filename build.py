@@ -118,7 +118,7 @@ for key,title,width,controls in [
     ("LGJ","Let's Go JUNGLE! Lost on the Island of Spice (1.0 Rev A)",1360,actionGun),
     ("LGJSP","Let's Go Jungle Special (1.0)",1024,actionGun),
     ("HOTD4SP","The House of the Dead 4 Special (1.0)",1024,gun),
-    ("HOTDEX","The House of the Dead EX (Loving Deads) (1.0)",1280,actionGun)]:
+    ("HOTDEX","The House of the Dead EX (Loving Deads) (1.0)",1360,actionGun)]:
     cfg["systemNames"][key]=title
     cfg["machines"].append(dict(id=key,when=[key],input=controls,virtualWidth=width,virtualHeight=768))
 cfg["systemNames"]=dict(sorted(cfg["systemNames"].items(),key=lambda pair:pair[1].casefold()))

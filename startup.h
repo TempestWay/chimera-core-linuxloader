@@ -183,7 +183,13 @@ static void imported(U slot) {
 static void step(void) {
   ip = boot.pc;
   if(ip>=PROC_BASE){
-    if(ghost && ip>=0xffffff50 && ip<=0xffffff5c){
+    if(shooter==HOTDEX && ip>=0xffffff60 && ip<=0xffffff7c){
+      if(ip==0xffffff64){gsCallback=get(sp+8);gsContext=get(sp+12);}
+      if(ip==0xffffff60 || ip==0xffffff6c)gsCallback=0;
+      if(ip==0xffffff70)ip=0xffffff54;
+      else{r[0]=0;boot.pc=pop();return;}
+    }
+    if((ghost||shooter==HOTDEX) && ip>=0xffffff50 && ip<=0xffffff5c){
       if(ip==0xffffff50){
         gsCallback=get(sp+4);gsContext=get(sp+8);
       }else if(ip==0xffffff58){

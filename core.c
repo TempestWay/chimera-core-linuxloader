@@ -35,7 +35,7 @@ static const GameElf *selectedElf(void){
   return shooterElf+shooter-1+(testBoot && shooter>=HOTD4SP?2:0);
 }
 static int aim[2];
-#define VIDEO_W (shooter==HOTD4SP||shooter==LGJSP?1024u:ghost?640u:rambo||shooter==LGJ?1360u:gunGame?1280u:640u)
+#define VIDEO_W (shooter==HOTD4SP||shooter==LGJSP?1024u:ghost?640u:rambo||shooter==LGJ||shooter==HOTDEX?1360u:gunGame?1280u:640u)
 #define VIDEO_H (gunGame && !ghost?768u:480u)
 static U pixels[1360 * 768], keys;
 static int yielded, testEnded,ghostSwapped;

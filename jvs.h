@@ -45,7 +45,7 @@ static int jvs(U p) {
       break;
     }
     case 0x11:
-      out[w++] = 17;
+      out[w++] = shooter?19:17;
       break;
     case 0x12:
       out[w++] = 48;

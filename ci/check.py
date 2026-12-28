@@ -11,7 +11,7 @@ with zipfile.ZipFile("build/linuxloader.chimeraCore") as z:
     assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4","HOTD4SP","HOTDEX","LGJ","LGJSP"}
     assert machines["ABCLIMAX"]["input"]["name"]=="Flight"
     assert [m["label"] for m in cfg["machines"]]==sorted(cfg["systemNames"].values(),key=str.casefold)
-    for key,width in (("LGJ",1360),("LGJSP",1024),("HOTD4SP",1024),("HOTDEX",1280)):
+    for key,width in (("LGJ",1360),("LGJSP",1024),("HOTD4SP",1024),("HOTDEX",1360)):
         assert (machines[key]["virtualWidth"],machines[key]["virtualHeight"])==(width,768)
     assert list(machines)==list(cfg["systemNames"])==cfg["settings"][0]["options"]
     ghost=machines["GSEVO"]

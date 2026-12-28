@@ -65,7 +65,7 @@ static void mixFrame(void){
   }
   stereo+=audible;
  }
- if(ghost && gsPending){
+ if((ghost||shooter==HOTDEX) && gsPending){
   for(U i=0;i<800;i++)for(U c=0;c<2;c++){
     float x=fl(get((c?GS_RIGHT:GS_LEFT)+i*4));
     if(x==x)mix[2*i+c]=(int)((x>1?1:x< -1?-1:x)*65534);
