@@ -1743,6 +1743,15 @@ static int runtime(const char *name) {
     result=0;
   } else if(shooter==VF5FS && a>=200 && a<256 && IS("accept")){
     result=~0u;put(CAB_SYS+0x800,11);
+  } else if(shooter==VF5FS && (IS("socket") || (IS("close") && a>=200 && a<256))){
+    static B sockets[56];
+    if(IS("close"))sockets[a-200]=0;
+    else{
+      U i=0;
+      while(i<56 && (sockets[i] || (i>=10 && i<18)))i++;
+      if(i==56){result=~0u;put(CAB_SYS+0x800,24);}
+      else{sockets[i]=1;result=200+i;}
+    }
   } else if (IS("socket")) {
     static U fd = 200;
     result = fd++;
