@@ -1175,7 +1175,8 @@ static int runtime(const char *name) {
   } else if(IS("_ZNSsD1Ev")){
     put(a,0);
   } else if (IS("_ZNSsC1ERKSs") || (PAD_GAME && IS("_ZNSsC2ERKSs"))) {
-    put(a, get(b));
+    if(shooter==VF5FS && get(b) && (int)get(get(b)-4)<0)assign(a,get(b),strsize(b),0);
+    else put(a, get(b));
     result = a;
   } else if (IS("_ZNSs6assignEPKcj") || IS("_ZNSs6appendEPKcj")) {
     assign(a, b, n, IS("_ZNSs6appendEPKcj"));
@@ -1251,10 +1252,19 @@ static int runtime(const char *name) {
       }
     }
   } else if (IS("_ZNSs6assignERKSs")) {
-    put(a, get(b));
+    if(shooter==VF5FS && get(b) && (int)get(get(b)-4)<0)assign(a,get(b),strsize(b),0);
+    else put(a, get(b));
     result = a;
+  } else if(shooter==VF5FS && IS("_ZNSbIwSt11char_traitsIwESaIwEE12_M_leak_hardEv")){
+    U len=strsize(a),src=get(a);
+    if(len>262144 || !glSpan(src,len*4+4))return 0;
+    U p=allocateBlock(len*4+16);if(!p)return 0;
+    put(p,len);put(p+4,len);put(p+8,~0u);
+    memcpy(address(p+12),address(src),len*4+4);put(a,p+12);
   } else if (IS("_ZNSs12_M_leak_hardEv")) {
+    // Mutable COW iterators must share one detached buffer for begin()/end().
     assign(a, get(a), strsize(a), 0);
+    if(shooter==VF5FS && !boot.error)put(get(a)-4,~0u);
     result = a;
   } else if (shooter==VF5FS && IS("_ZNKSs7compareEjjRKSs")){
     U size=strsize(a),rhs=boot.args[3],len=strsize(rhs);
