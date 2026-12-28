@@ -525,6 +525,7 @@ static int graphics(const char *name, U *result) {
     const char *name;
     U op, argc;
   } vectors[] = {{"glGetBufferParameterivARB", 385, 2},
+                 {"glPointParameterfv",512,1},
                  {"glMaterialfv", 971, 2},
                  {"glLightModelfv", 949, 1},
                  {"glFogfv", 915, 1},
@@ -563,6 +564,7 @@ static int graphics(const char *name, U *result) {
     if (same(name, vectors[i].name)) {
       U count = vectors[i].argc, p = get(sp + 4 + 4 * count),
         span = (vectors[i].op == 1267 || vectors[i].op==1320) ? get(sp + 12) : 64;
+      if(vectors[i].op==512)span=a==0x8129?12:4;
       if(vectors[i].op==285 || vectors[i].op==286){
         if(!b)return 1;
         if(b>16384)return 0;
