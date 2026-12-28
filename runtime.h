@@ -55,7 +55,18 @@ static int runtime(const char *name) {
     if(!offWidth||!offHeight||offWidth>4096||offHeight>4096)return 0;
     boot.pbuffers++;result=2;
   }else if(shooter && (IS("glXGetFBConfigAttribSGIX")||IS("glXGetConfig"))){
-    put(boot.args[3],n==5?1:n==12?24:n==13?8:8);
+    U value=n==5?1:n==12?24:8;
+    if(shooter==LGJ || shooter==LGJSP){
+      switch(n){
+      case 1:case 4:case 5:case 0x8011:case 0x8012:case 0x8013:value=1;break;
+      case 2:value=32;break;
+      case 3:case 6:case 7:case 14:case 15:case 16:case 17:case 100000:case 100001:value=0;break;
+      case 0x8010:value=7;break; // window, pixmap and pbuffer drawables
+      case 0x8016:case 0x8017:value=4096;break;
+      case 0x8018:value=4096*4096;break;
+      }
+    }
+    put(boot.args[3],value);
   }else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
   else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/mwlogo"))mediaLogo=1;
   else if(shooter==LGJSP && (IS("utime")||IS("unlink")||IS("remove")||IS("creat")) && pathIs(a,"/var/tmp/seatini")){
@@ -168,7 +179,8 @@ static int runtime(const char *name) {
     *address(result+size)=0;
   }else if((shooter==LGJ || shooter==LGJSP) && IS("cgGetProgramString"))result=a;
   else if((shooter==LGJ || shooter==LGJSP) && IS("cgDestroyProgram"))releaseBlock(a);
-  else if(shooter && IS("cgGLIsProfileSupported"))result=0;
+  else if(shooter && IS("cgGLIsProfileSupported"))
+    result=(shooter==LGJ || shooter==LGJSP) && (a==6150 || a==7000 || (a>=7007 && a<=7009));
   else if(shooter && (IS("cgSetErrorCallback")||IS("cgGetError")||IS("cgDestroyContext"))){}
   else if(shooter && (IS("cgCreateContext")||IS("cgIsContext")))result=1;
   else if((shooter==LGJSP||shooter==HOTD4SP) && IS("open") && pathIs(a,"/dev/ttyS0"))result=RIDE;
@@ -604,9 +616,18 @@ static int runtime(const char *name) {
       "GL_ARB_multitexture GL_ARB_vertex_buffer_object GL_ARB_vertex_program "
       "GL_ARB_fragment_program GL_EXT_texture_compression_s3tc GL_EXT_framebuffer_object "
       "GL_ARB_shader_objects GL_ARB_vertex_shader GL_ARB_fragment_shader GL_ARB_texture_rectangle"};
-    result=(ghost?0xaec4000:rambo||shooter?0xacd4000:0xa7d4000)+(a-0x1f00)*1024;
-    const char *src=strings[a-0x1f00];
-    for(U i=0;;i++)if(!(*address(result+i)=src[i]))break;
+    if((shooter==LGJ || shooter==LGJSP) && a==0x1f03){
+      const char extra[]=" GL_ARB_depth_texture GL_ARB_shadow GL_ARB_texture_non_power_of_two"
+        " GL_ARB_texture_float GL_ARB_half_float_pixel GL_EXT_packed_depth_stencil"
+        " GL_EXT_texture_filter_anisotropic GL_NV_gpu_program_parameters";
+      result=0xacd4c00;
+      U j=0;while(strings[3][j]){*address(result+j)=strings[3][j];j++;}
+      memcpy(address(result+j),extra,sizeof extra);
+    }else{
+      result=(ghost?0xaec4000:rambo||shooter?0xacd4000:0xa7d4000)+(a-0x1f00)*1024;
+      const char *src=strings[a-0x1f00];
+      for(U i=0;;i++)if(!(*address(result+i)=src[i]))break;
+    }
   }
   else if(IS("__cxa_guard_acquire"))result=!*address(a);
   else if(IS("__cxa_guard_release"))*address(a)=1;
