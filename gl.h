@@ -472,6 +472,22 @@ static int graphics(const char *name, U *result) {
     glCalls++;return 1;
   }
 
+  if(shooter==VF5 && same(name,"glTexImage1D")){
+    struct {U v[7];B *pixels;} tex;
+    for(U i=0;i<7;i++)tex.v[i]=get(sp+4+4*i);
+    U width=tex.v[3],p=get(sp+32);
+    if(width>16384 || (p && !glSpan(p,width*16)))return 0;
+    tex.pixels=p?address(p):0;
+    checkedGL(537,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
+  }
+  if(shooter==VF5 && same(name,"glCompressedTexSubImage2D")){
+    struct {U v[8];B *pixels;} tex;
+    for(U i=0;i<8;i++)tex.v[i]=get(sp+4+4*i);
+    U p=get(sp+36);
+    if(!glSpan(p,tex.v[7]))return 0;
+    tex.pixels=address(p);
+    checkedGL(138,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
+  }
   if (same(name, "glTexImage2D") || same(name, "glTexSubImage2D") ||
       same(name, "glCompressedTexImage2D")) {
     struct {
@@ -536,6 +552,7 @@ static int graphics(const char *name, U *result) {
                  {"glVertexAttrib4fv", 289, 1},
                  {"glGetTexEnvfv",932,2},{"glGetTexEnviv",933,2},
                  {"glGetTexParameteriv",444,2},{"glGetTexParameterfv",441,2},
+                 {"glGetQueryObjectiv",194,2},{"glGetProgramEnvParameterfvARB",1249,2},
                  {"glGetQueryObjectuiv",275,2},{"glGetProgramivARB",1253,2},
                  {"glUniform1fvARB",285,2},{"glUniform1ivARB",286,2},
                  {"glTexParameterfv", 229, 2},
