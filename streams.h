@@ -16,7 +16,7 @@ static int streamIO(const char *name,U *result){
     *result=b&255;return 1;
   }
   // i386 basic_iostream has an ostream subobject at +8 and stringbuf at +12.
-  if(prefix(name,"_ZNSt18basic_stringstream")){
+  if(rambo && prefix(name,"_ZNSt18basic_stringstream")){
     if(prefix(name,"_ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1")){
       // Inline base destructors use the VTT copy relocations in ramboM.
       U vtt=0x8427ab0,table=0x8427b80;

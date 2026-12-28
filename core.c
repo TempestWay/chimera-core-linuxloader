@@ -266,8 +266,9 @@ static int startGame(void) {
   if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo||shooter?0x0ad00000:0x0a800000;
   if(shooter==VF5)heap=0xb500000;
   sp = STACK + sizeof stack - 64;
-  put(sp, testBoot ? 2 : 1);
-  if(testBoot){
+  int passTest=testBoot && shooter!=VT3 && shooter!=OR2;
+  put(sp, passTest ? 2 : 1);
+  if(passTest){
     put(sp+8,sp+52);
     put(sp+52,0x742d); // argv[1] = "-t"
   }

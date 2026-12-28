@@ -35,6 +35,49 @@ static void cabinetMode(U count,U list){
   put(mode,shooter?(total*795*60+999)/1000:85500);put(mode+4,w|((w+64)<<16));put(mode+8,(w+176)|(total<<16));
   put(mode+12,VIDEO_H<<16);put(mode+16,(VIDEO_H+3)|((VIDEO_H+10)<<16));put(mode+20,VIDEO_H+27);
 }
+// VF5 parses timestamps and cabinet identifiers with simple ERE captures.
+static U cabinetMatch(U pat,U input,U count,U out){
+  if(count>64 || (count && !glSpan(out,count*8)))return 1;
+  U pos=0,depth=0,caps=0,groups[8];
+  for(U i=0;i<count;i++){put(out+i*8,~0u);put(out+i*8+4,~0u);}
+  B *p=address(pat);
+  if(*p=='^')p++;
+  while(*p){
+    if(*p=='('){
+      if(depth>=8)return 1;
+      groups[depth++]=++caps;
+      if(p[1]=='-' && p[2]==')' && p[3]=='?' && *address(input+pos)!='-'){p+=4;depth--;continue;}
+      if(p[1]==92 && p[2]=='.' && !*address(input+pos)){depth--;break;}
+      if(caps<count)put(out+caps*8,pos);
+      p++;continue;
+    }
+    if(*p==')'){
+      if(!depth)return 1;
+      U i=groups[--depth];
+      if(i<count)put(out+i*8+4,pos);
+      p++;if(*p=='?')p++;
+      continue;
+    }
+    U lo=*p++,hi=lo,min=1,max=1;
+    if(lo=='[' && p[0] && p[1]=='-' && p[2] && p[3]==']'){lo=p[0];hi=p[2];p+=4;}
+    else if(lo==92 && *p)lo=hi=*p++;
+    else if(lo=='.'){lo=1;hi=255;}
+    if(*p=='{'){
+      p++;min=max=*p++-'0';
+      if(*p==','){p++;max=*p++-'0';}
+      if(*p++!='}')return 1;
+    }else if(*p=='+' || *p=='*'){min=*p++=='+';max=~0u;}
+    U j=0;
+    while(j<max){
+      U c=*address(input+pos);
+      if(!c || c<lo || c>hi)break;
+      pos++;j++;
+    }
+    if(j<min)return 1;
+  }
+  if(count){put(out,0);put(out+4,pos);}
+  return 0;
+}
 static int runtime(const char *name) {
   static U completed[12],mainWait;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
@@ -73,6 +116,9 @@ static int runtime(const char *name) {
     }else if(IS("ioctl") && b==0x541b)put(n,ready[j]);
     else if(IS("tcgetattr")){if(!glSpan(b,60))return 0;memset(address(b),0,60);}
   }else if(shooter==OR2 && IS("select") && (a==89||a==90))result=1;
+  else if(shooter==OR2 && IS("glutBitmapWidth"))result=15;
+  else if(shooter==OR2 && IS("glutBitmapCharacter")){}
+  else if(PAD_GAME && IS("regexec"))result=cabinetMatch(get(a),b,n,boot.args[3]);
   else if(PAD_GAME && IS("regcomp")){
     U len=length(b);
     if(len>1023)return 0;
@@ -290,7 +336,7 @@ static int runtime(const char *name) {
   }else if(shooter && (IS("mkdir")||IS("creat")||IS("unlink")||IS("remove")||IS("fork")))result=~0u;
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if(rambo && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VT3) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);

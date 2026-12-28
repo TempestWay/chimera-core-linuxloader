@@ -355,6 +355,8 @@ static int graphics(const char *name, U *result) {
     sp=old;return ok&&!boot.error;
   }
   if(PAD_GAME || (shooter && shooter<=LGJSP)){
+    if(PAD_GAME && same(name,"glProgramParameter4fvNV"))name="glProgramEnvParameter4fvARB";
+    if(PAD_GAME && same(name,"glProgramParameter4fNV"))name="glProgramEnvParameter4fARB";
     if(same(name,"glProgramParameters4fvNV")){
       U count=get(sp+12),data=get(sp+16);
       if(!count)return 1;
