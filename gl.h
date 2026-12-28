@@ -868,11 +868,6 @@ arraysAndDraw:
   if (!gunGame && (code==267 || code==221) && activeFbo==screen && get(sp+12)==1024 && get(sp+16)==1024) {
     ((U*)block)[2]=VIDEO_W; ((U*)block)[3]=VIDEO_H;
   }
-  // Jennifer uses 1280x768 logical coordinates on the 800x480 screen.
-  if(shooter==OR2 && !testBoot && (code==267 || code==221) &&
-     activeFbo==screen && !a && !b && get(sp+12)==1280 && get(sp+16)==768){
-    ((U*)block)[2]=VIDEO_W;((U*)block)[3]=VIDEO_H;
-  }
   if(code==267||code==221){
     RectState *rs=rects+drawable;
     memcpy(code==267?rs->viewport:rs->scissor,block,16);

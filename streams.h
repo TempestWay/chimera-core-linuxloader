@@ -5,7 +5,7 @@ static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
     if(shooter==VF5){
-      put(0x85f7798,48);
+      put(0x85f7798,92);
       put(0x85f7c2c,0x85f77a4);put(0x85f7c30,0x85f77b8);
     }
     if(shooter==VF5R){
@@ -127,6 +127,14 @@ static int streamIO(const char *name,U *result){
     if(take)memcpy(address(b),address(s->data+s->pos),take);
     s->pos+=take;put(a+4,take);
     if(take<n)put(s->ios+20,6);
+    return 1;
+  }
+  if(prefix(name,"_ZStrsIcSt11char_traitsIcESaIcEE")){
+    while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
+    U first=s->pos;
+    while(s->pos<s->size && *address(s->data+s->pos)>32)s->pos++;
+    assign(b,s->data+first,s->pos-first,0);
+    put(s->ios+20,s->pos==first?6:s->pos==s->size?2:0);
     return 1;
   }
   if(same(name,"_ZNSi5ungetEv")){
