@@ -160,7 +160,7 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(gunGame)return gpu(op,ptr,b,c,d,e);
+  if(gunGame && !(shooter==VF5FS && (op==1267 || (boot.frames>=1999 && boot.frames<=2001))))return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
   if (op == 188 && pendingError) {
@@ -175,6 +175,10 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
     inside = 0;
   if (!inside && op != 188) {
     U err = gpu(188, 0, 0, 0, 0, 0);
+    if(shooter==VF5FS && err){
+      U row[]={0xf5000001,boot.frames,err,op,get(sp),get(sp+4),activeFbo,ghostClients,ghostReady};
+      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+    }
     if (err && !pendingError) {
       pendingError = err;
       boot.glErr = err;
@@ -984,6 +988,18 @@ arraysAndDraw:
   // guest framebuffer zero must never detach Chimera's color/depth storage.
   if((shooter==LGJ || shooter==LGJSP) && activeFbo==defaultTarget() &&
      (code==177 || code==178))return 1;
+  if(shooter==VF5FS && boot.frames==2000 && code==109){
+    U view[4]={0},pixel[64]={0};
+    struct {U key;U *dst;} q={0xba2,view};
+    gpu(190,(uint64_t)&q,0,0,0,0);
+    if(!glInt(0x88ed) && !glInt(0xd02) && !glInt(0xd03) && !glInt(0xd04) && glInt(0xc02)){
+      struct {U x,y,w,h,format,type;U *p;} args={view[2]/2,view[3]/2,8,8,0x1908,0x1401,pixel};
+      gpu(217,(uint64_t)&args,0,0,0,0);
+    }
+    U sum=0;for(U j=0;j<64;j++)sum|=pixel[j];
+    U row[]={0xf5000002,glCalls,activeFbo,b,get(sp),view[2],view[3],sum,ghostClients,ghostReady};
+    memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+  }
   if (code == 109) {
     activeFbo = b ? b : defaultTarget();
     ((U *)block)[1] = activeFbo;
