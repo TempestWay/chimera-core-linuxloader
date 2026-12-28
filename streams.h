@@ -18,6 +18,35 @@ static int vfStringBuffer(U a,U b){
 }
 static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
+  if(shooter==VF5FS && prefix(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE")){
+    if(same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEEC2Ev")){
+      put(a,0x8bb2760);
+      for(U i=4;i<32;i+=4)put(a+i,0);
+      *result=a;return 1;
+    }
+    int writing=same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsputnEPKci");
+    if(writing || same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE6xsgetnEPci")){
+      U slot=a+(writing?20:8),p=get(slot),end=get(slot+4);
+      if(end<p || (int)n<0)return 0;
+      U count=n<end-p?n:end-p;
+      if(count){
+        if(!glSpan(b,count)||!glSpan(p,count))return 0;
+        memcpy(address(writing?p:b),address(writing?b:p),count);
+        put(slot,p+count);
+      }
+      *result=count;return 1;
+    }
+    if(same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE5uflowEv")){
+      U p=get(a+8);*result=~0u;
+      if(p<get(a+12)){*result=*address(p);put(a+8,p+1);}
+      return 1;
+    }
+    if(same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE9showmanycEv") ||
+       same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE4syncEv") ||
+       same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE5imbueERKSt6locale")){
+      *result=0;return 1;
+    }
+  }
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
     if(shooter==VF5){
       put(0x85f7ba0,88);put(0x85f7754,0x85f7bac);put(0x85f7758,0x85f7bc0);
