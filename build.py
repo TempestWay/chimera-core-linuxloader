@@ -34,6 +34,13 @@ if crc.lower() != "0xdb9d8396" or profile not in (source/"config/gameData.c").re
 # Match the LinuxLoader cabinet ABI to each verified executable.
 patches=(source/"patching/patch.c").read_text(encoding="utf8")
 with (out/"profile.h").open("a") as f:
+    # Serve the same read-only PCI configuration as LinuxLoader's sharedOpen.
+    header=(source/"hardware/lindbergh/pciData.h").read_text(encoding="utf8")
+    values=header.split("pci_000[4096] = {",1)[1].split("}",1)[0]
+    pci_bytes=bytes(int(v,16) for v in re.findall(r"0x[0-9a-fA-F]+",values))
+    if len(pci_bytes)!=4096:
+        raise ValueError("Incomplete PCI configuration")
+    f.write("static const unsigned char pciCard[]={"+",".join(map(str,pci_bytes))+"};\n")
     for prefix,game_id in (("ABC",profile),("HOTD4","THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC"),("RAMBO","RAMBO_SBQL"),("GSEVO","GHOST_SQUAD_EVOLUTION_SBNJ"),
                            ("LGJ","LETS_GO_JUNGLE_SBLU_REVA"),("LGJSP","LETS_GO_JUNGLE_SBNR_SPECIAL"),
                            ("HOTD4SP","THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB"),("HOTDEX","THE_HOUSE_OF_THE_DEAD_EX_SBRC"),

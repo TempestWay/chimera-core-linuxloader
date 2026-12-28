@@ -120,6 +120,9 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=MAX_ENTRIES+1+k;
       while(proc[k][len])len++;
     }
+    if((shooter==LGJ || shooter==LGJSP) && same(path,"/proc/bus/pci/01/00.0")){
+      id=MAX_ENTRIES+5;len=sizeof pciCard;
+    }
     if(gunGame && same(path,"/var/tmp/warning")){
       if(!stat && (same(name,"open")?(b&64):*address(b)=='w'))warning=1;
       if(warning)id=MAX_ENTRIES+4;
@@ -237,7 +240,8 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if (!((bytes <= sizeof image && dst - BASE <= sizeof image - bytes) ||
           (bytes <= sizeof stack && dst - STACK <= sizeof stack - bytes)))
       return 0;
-    if(f->id>MAX_ENTRIES)memcpy(address(dst),proc[f->id-MAX_ENTRIES-1]+pos,bytes);
+    if(f->id==MAX_ENTRIES+5)memcpy(address(dst),pciCard+pos,bytes);
+    else if(f->id>MAX_ENTRIES && f->id<=MAX_ENTRIES+3)memcpy(address(dst),proc[f->id-MAX_ENTRIES-1]+pos,bytes);
     else if(!readEntry(f->id,pos,address(dst),bytes))return 0;
     if(f->adx==2){boot.voiceReads++;if(pos>=2048 && !boot.voiceStart)boot.voiceStart=boot.frames;boot.voiceEnd=pos+bytes;}
     if(f->adx)boot.adxReads+=bytes;
