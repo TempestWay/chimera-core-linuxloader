@@ -505,6 +505,16 @@ static int graphics(const char *name, U *result) {
     int hdr=shooter==OR2 && !compressed && !sub && w==32 && h==32 &&
             ((args.v[6]==0x80e1 && args.v[7]==0x8367) ||
              (args.v[6]==0x84f9 && args.v[7]==0x84fa)) && p>=STACK && p-STACK<=sizeof stack-4096;
+    // VF5 constructs all six faces of the environment map on the guest
+    // stack. Validate the exact unpacked rows, including driver alignment.
+    if(shooter==VF5 && p>=STACK && !compressed && !sub && w && h &&
+       args.v[6]==0x1908 && !glInt(0x88ef) && !glInt(0xcf2) && !glInt(0xcf3) && !glInt(0xcf4)){
+      U type=args.v[7],unit=type==0x1401?4:type==0x1406?16:type==0x140b?8:0;
+      U align=glInt(0xcf5);
+      if(!unit || !align || align>8 || (align&(align-1)))return 0;
+      U row=w*unit,stride=(row+align-1)&~(align-1);
+      hdr=glSpan(p,(h-1)*stride+row);
+    }
     if (p && !hdr && (span > sizeof image || p - BASE > sizeof image - span)) {
       // ABC's depth-of-field filter builds an RGBA8 lookup row on the
       // i386 stack. One row has no inter-row padding. Check the whole row.
