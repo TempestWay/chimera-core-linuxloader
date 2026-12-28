@@ -454,6 +454,22 @@ static int runtime(const char *name) {
     U size=0;while(size<65535 && *address(a+size))size++;
     result=allocateBlock(size+1);memcpy(address(result),address(a),size+1);
   }else if(shooter && (IS("mkdir")||IS("creat")||IS("unlink")||IS("remove")||IS("fork")))result=~0u;
+  else if(shooter==VF5FS && (IS("crc32") || IS("adler32"))){
+    extern U guestChecksum(U,U,B*,U);
+    if(b && !glSpan(b,n))return 0;
+    result=guestChecksum(IS("crc32"),a,b?address(b):0,n);
+  }else if(shooter==VF5FS && (IS("inflateInit_") || IS("inflateInit2_") || IS("deflateInit_") ||
+          IS("deflateInit2_") || IS("inflate") || IS("deflate") || IS("inflateEnd") || IS("deflateEnd"))){
+    extern int guestCodec(U,U,U,U,U,U,U,U*,B*,B*);
+    int enc=name[0]=='d',ext=IS("deflateInit2_")||IS("inflateInit2_");
+    U op=ext||IS("inflateInit_")||IS("deflateInit_")?0:IS("inflateEnd")||IS("deflateEnd")?2:1;
+    if(!a || !glSpan(a,56))return 0;
+    U fields[14];memcpy(fields,address(a),56);
+    if(op==1 && ((fields[1]&&!glSpan(fields[0],fields[1])) || !glSpan(fields[3],fields[4])))return 0;
+    result=guestCodec(a,op,enc,b,ext?(enc?boot.args[3]:b):15,ext&&enc?boot.args[4]:8,
+        ext&&enc?get(sp+24):0,fields,op==1 && fields[1]?address(fields[0]):0,op==1?address(fields[3]):0);
+    memcpy(address(a),fields,56);
+  }
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
   }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}

@@ -47,6 +47,12 @@ jobs:
           ref: 293d4db1b7d0ffee9756d035b9ac6f7431ef8492
           path: build/miniz
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: madler/zlib
+          ref: v1.3.1
+          path: build/zlib
+          persist-credentials: false
       - name: Build and test without game files
         env:
           MINIBOX: build/kit

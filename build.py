@@ -106,6 +106,15 @@ def run(*args):
 run("clang" if os.getenv("GITHUB_ACTIONS") or os.name!="nt" else llvm/"clang.exe","--target=x86_64-linux-musl","-O2","-ffreestanding","-fno-stack-protector",
     "-fPIE","-mcmodel=small","-mno-red-zone","-fvisibility=hidden",
     "-I",kit/"source/gl","-I",kit/"extern/musl/arch/waterbox","-I",kit/"extern/jsmn","-c","core.c","-o",out/"core.o")
+zlib=Path(os.getenv("ZLIB_SRC","build/zlib"))
+zobjs=[]
+for unit in ["adler32","crc32","deflate","trees","inflate","inffast","inftrees","zutil","guest_zlib"]:
+    obj=out/(unit+".o")
+    run("clang" if os.getenv("GITHUB_ACTIONS") or os.name!="nt" else llvm/"clang.exe",
+        "--target=x86_64-linux-musl","-O2","-ffreestanding","-fno-stack-protector",
+        "-fPIE","-mcmodel=small","-mno-red-zone","-fvisibility=hidden","-DZ_SOLO","-I",zlib,
+        "-c",Path("guest_zlib.c") if unit=="guest_zlib" else zlib/(unit+".c"),"-o",obj)
+    zobjs.append(obj)
 # Keep immutable game data and the input log outside the resettable guest state.
 link = (kit/"source/guest/linkscript.T").read_text()
 link = link.replace("*(.dynbss)", "*(.bss.replay) abc_zero = .; *(.dynbss)")
@@ -117,7 +126,7 @@ link = link.replace(" .gnu.linkonce.d.*)", " .gnu.linkonce.d.*) abc_data_end = .
 link=link[:link.index("  .lbss ")] + link[link.index("  _end = .;"):]
 (out/"abc.T").write_text(link)
 run("ld.lld.exe" if os.getenv("GITHUB_ACTIONS") else llvm/"ld.lld.exe","-static","--build-id=sha1","-T",out/"abc.T",
-    "-o",out/"core.wbx",out/"core.o")
+    "-o",out/"core.wbx",out/"core.o",*zobjs)
 if (out/"core.wbx").stat().st_size > 4<<20:
     raise ValueError("Unexpected large guest binary, check BSS layout")
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
