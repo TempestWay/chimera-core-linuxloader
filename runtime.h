@@ -460,6 +460,19 @@ static int runtime(const char *name) {
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
+  }else if(shooter==VF5FS && IS("_ZNSt15_List_node_base8transferEPS_S0_")){
+    if(a!=n && b!=n && a!=b){
+      U before=get(b+4),tail=get(n+4),prev=get(a+4);
+      put(before,n);put(n+4,before);put(prev,b);put(b+4,prev);put(tail,a);put(a+4,tail);
+    }
+  }else if(shooter==VF5FS && IS("_ZNSt15_List_node_base4swapERS_S0_")){
+    if(a!=b){
+      U x=get(a),y=get(a+4),z=get(b),w=get(b+4);
+      if(z==b){put(a,a);put(a+4,a);}
+      else{put(a,z);put(a+4,w);put(z+4,a);put(w,a);}
+      if(x==a){put(b,b);put(b+4,b);}
+      else{put(b,x);put(b+4,y);put(x+4,b);put(y,b);}
+    }
   }else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base6unhookEv")){
     U next=get(a),prev=get(a+4);
     put(next+4,prev);put(prev,next);
@@ -1191,14 +1204,14 @@ static int runtime(const char *name) {
              prefix(name, "_ZNKSs17find_first_not_of") || prefix(name,"_ZNKSs16find_last_not_of")) {
     U len = strsize(a), p = get(a), num = boot.args[3];
     result = ~0u;
-    int rev = prefix(name, "_ZNKSs5rfind") || prefix(name,"_ZNKSs16") || prefix(name,"_ZNKSs12"), single = IS("_ZNKSs4findEcj") || IS("_ZNKSs5rfindEcj"),
+    int rev = prefix(name, "_ZNKSs5rfind") || prefix(name,"_ZNKSs16") || prefix(name,"_ZNKSs12"), single = IS("_ZNKSs16find_last_not_ofEcj") || IS("_ZNKSs4findEcj") || IS("_ZNKSs5rfindEcj"),
         set = prefix(name, "_ZNKSs1");
     if (len > 1048576 || (!single && num > 1048576))
       return 0;
     for (U i = rev ? 0 : n; i < len && (!rev || i <= n); i++) {
       int match = 0;
       if (single)
-        match = *address(p + i) == (B)b;
+        match = (*address(p + i) == (B)b) != IS("_ZNKSs16find_last_not_ofEcj");
       else if (set) {
         for (U j = 0; j < num; j++)
           if (*address(p + i) == *address(b + j)) {
@@ -1227,6 +1240,15 @@ static int runtime(const char *name) {
   } else if (IS("_ZNSs12_M_leak_hardEv")) {
     assign(a, get(a), strsize(a), 0);
     result = a;
+  } else if (shooter==VF5FS && IS("_ZNKSs7compareEjjRKSs")){
+    U size=strsize(a),rhs=boot.args[3],len=strsize(rhs);
+    if(b>size || size>1048576 || len>1048576)return 0;
+    U count=n<size-b?n:size-b,p=get(a)+b,q=get(rhs);
+    result=count-len;
+    for(U i=0;i<count && i<len;i++){
+      U diff=*address(p+i)-*address(q+i);
+      if(diff){result=diff;break;}
+    }
   } else if (IS("_ZNKSs7compareEPKc")) {
     U p = get(a);
     for (U i = 0; i < 1048576; i++) {
