@@ -548,7 +548,7 @@ static int runtime(const char *name) {
       if((int)refs<=0 && size<=cap && src!=0x8bb24f4 && cap<=2097152 && glSpan(src,cap+1)){
         if(insert>n)for(U i=len;i>b+n;i--)*address(src+i-1-n+insert)=*address(src+i-1);
         if(insert<n)for(U i=b+n;i<len;i++)*address(src+i-n+insert)=*address(src+i);
-        put(src-12,size);put(src-4,0);*address(src+size)=0;return 1;
+        put(src-12,size);put(src-4,0);*address(src+size)=0;ip=pop();return 1;
       }
       U capacity=size;
       if(size>cap && cap<1048576 && size<cap*2)capacity=cap*2;
@@ -561,7 +561,7 @@ static int runtime(const char *name) {
         if((int)refs>0)put(src-4,refs-1);
         else releaseBlock(src-12);
       }
-      return 1;
+      ip=pop();return 1;
     }
     U size=len-n+insert,p=allocateBlock(size+13);
     if(!p||!glSpan(src,len))return 0;
