@@ -78,9 +78,17 @@ static int loadSettingsAndSaves(void){
   }
   if(shooter){
     const char *code=shooter==LGJ?"SBLU":shooter==LGJSP?"SBNR":shooter==HOTD4SP?"SBLS":"SBRC";
-    if(!(seen&1) || word(nv+4100)==word((const B*)code))return 1;
-    // Jungle can export a board-only EEPROM with a blank game section.
-    if(shooter!=LGJ && shooter!=LGJSP)return 0;
+    if(!(seen&1))return 1;
+    U id=word((const B*)code);
+    if(shooter!=LGJ && shooter!=LGJSP)return word(nv+4100)==id;
+    // Jungle stores the revision at +4 and the game ID near the end.
+    // The cabinet can recover from either intact copy after an interrupted save.
+    U size=shooter==LGJ?44:76;
+    for(U i=0;i<2;i++){
+      const B *record=nv+4096+i*size;
+      if(word(record+size-8)==id && word(record)==~crc32(record+4,size-4))return 1;
+    }
+    // Test mode can export a blank game section before the first assignment.
     for(U i=4096;i<EEPROM_BYTES;i++)if(nv[i])return 0;
     return 1;
   }
