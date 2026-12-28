@@ -266,7 +266,15 @@ static int startGame(void) {
   if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo||shooter?0x0ad00000:0x0a800000;
   if(shooter==VF5)heap=0xb500000;
   // i386 libstdc++ copy relocations, basic_string::_Rep::_S_max_size.
-  if(shooter==VF5FS){put(0x8bb27c4,0x3ffffffc);put(0x8bb27c8,0xffffffE);}
+  if(shooter==VF5FS){
+    put(0x8bb27c4,0x3ffffffc);put(0x8bb27c8,0xffffffE);
+    // GCC i386 string stream VTT copy relocations used by inline destructors.
+    put(0x8bb24f8,44);put(0x8bb26f0,48);
+    for(U i=0;i<4;i++){
+      put(0x8bb2748+4*i,i<2?0x8bb2504:0x8bb2518);
+      put(0x8bb27e0+4*i,i<2?0x8bb26fc:0x8bb2710);
+    }
+  }
   if(shooter==VF5R)put(0x89a7094,0x3ffffffc);
   sp = STACK + sizeof stack - 64;
   int passTest=testBoot && shooter!=VT3 && shooter!=OR2;

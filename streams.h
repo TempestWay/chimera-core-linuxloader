@@ -37,7 +37,7 @@ static int streamIO(const char *name,U *result){
     }
     put(a+20,0);return 1;
   }
-  if(shooter==VF5 && same(name,"_ZNSt8ios_baseD2Ev")){
+  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSt8ios_baseD2Ev")){
     for(U i=0;i<STREAM_COUNT;i++)if(streams[i].ios==a)streams[i]=(InputStream){0};
     return 1;
   }
@@ -75,9 +75,9 @@ static int streamIO(const char *name,U *result){
   if(shooter==VF5FS){
     // i386 ostringstream: streambuf at +4, string at +40, ios at +44.
     if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEC1")){
-      U vt=CAB_SYS+0x6100;
-      put(vt,44);put(a,vt+12);put(a+64,0);
-      for(U i=4;i<36;i+=4)put(a+i,0);
+      put(a,0x8bb2504);put(a+44,0x8bb2518);put(a+64,0);
+      put(a+4,0x8bb2618);
+      for(U i=8;i<36;i+=4)put(a+i,0);
       put(a+36,b|16);assign(a+40,0,0,0);*result=a;return 1;
     }
     if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED1")||same(name,"_ZNSoD1Ev"))return 1;
@@ -142,6 +142,16 @@ static int streamIO(const char *name,U *result){
     *result=a;return 1;
   }
   if(check){*result=s->self==self;return 1;}
+  if(shooter==VF5FS && string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1")){
+    int fromString=prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1ERKSs");
+    U p=fromString?get(b):0x8bb24f4,size=fromString?strsize(b):0;
+    if(size>1048576 || !glSpan(p,size+1))return 0;
+    *s=(InputStream){self,self+48,p,size,0};
+    put(self,0x8bb26fc);put(self+4,0);put(self+8,0x8bb2618);
+    put(self+12,p);put(self+16,p);put(self+20,p+size);
+    put(self+24,0);put(self+28,0);put(self+32,0);put(self+40,(fromString?n:b)|8);put(self+44,p);
+    put(s->ios,0x8bb2710);put(s->ios+20,0);*result=self;return 1;
+  }
   if(shooter==VF5R && string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1")){
     U p=get(b),size=strsize(b);
     if(size>1048576 || !glSpan(p,size+1))return 0;
