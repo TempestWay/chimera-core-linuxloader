@@ -686,6 +686,12 @@ static void step(void) {
       }
       U code = byte(), m = byte(), k = (m >> 3) & 7;
       U a = m < 192 ? ea(m) : 0, j = m & 7, v = m < 192 ? get(a) : scalar[j];
+      if(op==0xf2 && code==0xd0){
+        Vec x=xmm(k),y=xmm(j);
+        if(m<192)for(U i=0;i<4;i++)y.u[i]=get(a+4*i);
+        for(U i=0;i<4;i++)x.f[i]=(i&1)?x.f[i]+y.f[i]:x.f[i]-y.f[i];
+        setXmm(k,x);break;
+      }
       if(op==0xf2 && (code==0x7c||code==0x7d)){
         Vec x=xmm(k),y=xmm(j),dst;
         if(m<192)for(U i=0;i<4;i++)y.u[i]=get(a+4*i);

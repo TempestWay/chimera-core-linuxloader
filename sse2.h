@@ -22,11 +22,15 @@ static int sse2Op(U op,U m,U a){
   switch(op){
   case 0x12:case 0x14:case 0x15:case 0x50:case 0x58:case 0x59:case 0x5e:case 0x5a:case 0x5c:
   case 0x60:case 0x61:case 0x62:case 0x66:case 0x70:case 0x72:case 0x73:case 0x76:case 0xd7:
+  case 0xd0:case 0x7c:case 0x7d:
   case 0xdb:case 0xdf:case 0xeb:case 0xfa:case 0xfd:case 0xfe:break;
   default:return 0;
   }
   if(m<192)for(U i=0;i<(op==0x12?2:4);i++)y.u[i]=get(a+4*i);
   switch(op){
+  case 0xd0:z.d[0]=x.d[0]-y.d[0];z.d[1]=x.d[1]+y.d[1];break;
+  case 0x7c:z.d[0]=x.d[0]+x.d[1];z.d[1]=y.d[0]+y.d[1];break;
+  case 0x7d:z.d[0]=x.d[0]-x.d[1];z.d[1]=y.d[0]-y.d[1];break;
   case 0x12:z.q[0]=y.q[0];break;
   case 0x14:z.q[1]=y.q[0];break;
   case 0x15:z.q[0]=x.q[1];z.q[1]=y.q[1];break;
