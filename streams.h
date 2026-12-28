@@ -4,6 +4,10 @@ static InputStream streams[16];
 static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
+    if(shooter==VF5){
+      put(0x85f7798,48);
+      put(0x85f7c2c,0x85f77a4);put(0x85f7c30,0x85f77b8);
+    }
     if(shooter==VF5R){
       // basic_ostringstream: virtual basic_ios at +32.
       put(0x89a6d78,32);
@@ -83,6 +87,15 @@ static int streamIO(const char *name,U *result){
     *result=a;return 1;
   }
   if(check){*result=s->self==self;return 1;}
+  if(shooter==VF5R && string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1")){
+    U p=get(b),size=strsize(b);
+    if(size>1048576 || !glSpan(p,size+1))return 0;
+    *s=(InputStream){self,self+36,p,size,0};
+    put(0x89a6f80,36);put(self,0x89a6f8c);put(self+4,0);
+    put(self+12,p);put(self+16,p);put(self+20,p+size);
+    put(self+24,0);put(self+28,0);put(self+32,0);
+    put(s->ios,0x89a6fa0);put(s->ios+20,0);*result=self;return 1;
+  }
   if(string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC2")){
     // C2 receives the VTT before the string. Inline str() reads the
     // get area directly from basic_stringbuf inside the stream.

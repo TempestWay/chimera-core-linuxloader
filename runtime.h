@@ -359,7 +359,7 @@ static int runtime(const char *name) {
   }else if(shooter && (IS("mkdir")||IS("creat")||IS("unlink")||IS("remove")||IS("fork")))result=~0u;
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if((rambo || shooter==VT3 || shooter==VF5R) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
@@ -374,6 +374,13 @@ static int runtime(const char *name) {
     memcpy(address(p+12),address(src),len*4+4);put(a,p+12);result=a;
   }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEE4_Rep10_M_destroyERKS1_")){
     releaseBlock(a);
+  }else if(PAD_GAME && IS("_ZNKSbIwSt11char_traitsIwESaIwEE7compareEPKw")){
+    U p=get(a),len=strsize(a);
+    if(len>262144)return 0;
+    for(U i=0;i<=len;i++){
+      U x=i<len?get(p+i*4):0,y=get(b+i*4);
+      if(x!=y || i==len){result=x<y?~0u:x>y?1:0;break;}
+    }
   }else if(PAD_GAME && IS("_ZNSt6localeC1Ev")){
     put(a,CAB_SYS+0x75a0);result=a;
   }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEE9_M_mutateEjjj")){
