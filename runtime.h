@@ -116,7 +116,37 @@ static int runtime(const char *name) {
   if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
   if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(shooter==VF5 && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
+  if(shooter==VF5 && IS("__fxstat")){
+    if(b<100 || b>=100+FILE_COUNT || !handles[b-100].id)result=~0u;
+    else{
+      if(!glSpan(n,88))return 0;
+      memset(address(n),0,88);put(n+16,0100444);put(n+20,1);
+      put(n+44,handles[b-100].size);put(n+48,4096);
+    }
+  }else if(shooter==VF5 && (IS("mmap") || IS("munmap"))){
+    // Guest MAP_PRIVATE mappings are independent of fd lifetime and of
+    // the transient ZIP inflate buffer. Retain allocation bases for unmap.
+    static struct {U base,ptr,len;} maps[256];
+    result=~0u;
+    if(IS("munmap")){
+      for(U i=0;i<256;i++)if(maps[i].ptr==a && a && b && b<=maps[i].len){
+        releaseBlock(maps[i].base);maps[i].ptr=0;result=0;break;
+      }
+    }else{
+      U fd=boot.args[4],off=get(sp+24);
+      if(a || !b || b>MAX_ENTRY || boot.args[3]!=2 || fd<100 || fd>=100+FILE_COUNT)return 0;
+      File *f=handles+fd-100;
+      if(!f->id || f->id>entryCount || off>=f->size)return 0;
+      U take=f->size-off;if(take>b)take=b;
+      for(U i=0;i<256;i++)if(!maps[i].ptr){
+        U base=allocateBlock(b+4095),ptr=(base+4095)&~4095u;
+        if(!base)return 0;
+        if(!readEntry(f->id,off,address(ptr),take)){releaseBlock(base);return 0;}
+        if(take<b)memset(address(ptr+take),0,b-take);
+        maps[i].base=base;maps[i].ptr=ptr;maps[i].len=b;result=ptr;break;
+      }
+    }
+  }else if(shooter==VF5 && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
     static U saved;
     B delimiters[256]={0};
     for(U i=0;i<1048576 && !boot.error;i++){
