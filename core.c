@@ -76,6 +76,7 @@ static void initBoard(void) {
   }
   const B credit[]={24,9,1,0,1,0,1,0,1,1,0,1,1,1,1,1,1,1,1,1};
   memcpy(nv+0x120,credit,sizeof credit);
+  if(shooter==LGJSP || shooter==HOTD4SP || shooter==HOTDEX)nv[0x124]=0;
   const U sections[][2]={{0,32},{0xa0,16},{0xb0,32},{0xd0,32},{0x100,64}};
   for(int i=0;i<5;i++){
     B *dst=nv+sections[i][0];

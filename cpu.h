@@ -219,7 +219,7 @@ static void extended(void) {
   }
   U m = byte(), a = m < 192 ? ea(m) : 0, k = (m >> 3) & 7;
   if(code==0xbc || code==0xbd){
-    U value=m<192?r[m&7]:get(a);
+    U value=m>=192?r[m&7]:get(a);
     zf=!value;
     if(value)r[k]=code==0xbc?__builtin_ctz(value):31-__builtin_clz(value);
     return;

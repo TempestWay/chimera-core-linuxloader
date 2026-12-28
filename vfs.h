@@ -96,6 +96,14 @@ static int fileIO(const char *name, U *result) {
       dirs[k].prefix[j]=0;dirs[k].len=j;dirs[k].pos=0;
       *result=210+k;return 1;
     }
+    if((shooter==LGJ || shooter==LGJSP) && path[0]=='/'){
+      const char *roots[]={"/usr/lib/boot/","/shader/","/extraShader/","/data/"};
+      for(U j=0;j<4;j++){
+        U i=0;
+        while(roots[j][i] && roots[j][i]==path[i])i++;
+        if(!roots[j][i]){path+=j?1:i;break;}
+      }
+    }
     U id=lookupEntry(path);
     if(gunGame && !id){
       const char *root="/usr/lib/boot/";
