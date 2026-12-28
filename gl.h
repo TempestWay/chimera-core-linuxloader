@@ -649,6 +649,36 @@ static int graphics(const char *name, U *result) {
   // ABC cycles three 16x16 BGRA readback buffers for automatic gain.
   // Keep their backing bytes in i386 memory so no host pointer reaches ABC.
   static U packId,packNames[8],packAddr;
+  if(shooter==VF5FS && (same(name,"glGetCompressedTexImage") || same(name,"glGetTexImage"))){
+    // Only tightly packed 2D readbacks to guest memory. Query the bound
+    // mip level before handing the compatibility driver a destination.
+    if(packId || glInt(0x88ed) || (a!=0xde1 && (a<0x8515 || a>0x851a)) ||
+       b>15 || glInt(0xd02) || glInt(0xd03) || glInt(0xd04))return 0;
+    U size=0;
+    struct {U target,level,pname;U *out;} q={a,b,0x86a0,&size};
+    if(same(name,"glGetCompressedTexImage")){
+      U dst=get(sp+12);
+      checkedGL(440,(uint64_t)&q,0,0,0,0);
+      if(!size || !glSpan(dst,size))return 0;
+      struct {U target,level;B *dst;} read={a,b,address(dst)};
+      checkedGL(388,(uint64_t)&read,0,0,0,0);
+    }else{
+      U w=0,h=0,fmt=get(sp+12),type=get(sp+16),dst=get(sp+20);
+      q.pname=0x1000;q.out=&w;checkedGL(440,(uint64_t)&q,0,0,0,0);
+      q.pname=0x1001;q.out=&h;checkedGL(440,(uint64_t)&q,0,0,0,0);
+      U align=glInt(0xd05);
+      U channels=fmt==0x1908 || fmt==0x80e1?4:fmt==0x1907 || fmt==0x80e0?3:fmt==0x190a?2:fmt==0x1909?1:0;
+      U width=type==0x1401?1:type==0x1406?4:type==0x140b?2:0;
+      if(!channels || !width || !w || !h || w>16384 || h>16384 ||
+         !(align==1 || align==2 || align==4 || align==8))return 0;
+      U row=w*channels*width;
+      uint64_t total=(uint64_t)((row+align-1)&~(align-1))*(h-1)+row;
+      if(total>sizeof image || !glSpan(dst,(U)total))return 0;
+      struct {U target,level,format,type;B *dst;} read={a,b,fmt,type,address(dst)};
+      checkedGL(201,(uint64_t)&read,0,0,0,0);
+    }
+    glCalls++;return 1;
+  }
   if(same(name,"glBindBuffer") && a==0x88eb){
     packId=b;
     if(!b)return 1;
