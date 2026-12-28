@@ -1,12 +1,15 @@
 // Guest libstdc++ input streams. Data stays in the emulated heap.
 typedef struct {U self,ios,data,size,pos;} InputStream;
-static InputStream streams[16];
+enum { STREAM_COUNT=128 };
+static InputStream streams[STREAM_COUNT];
 static int vfStringBuffer(U a,U b){
     put(a+44,b);
     U p=get(a+80),end=p+strsize(a+80);
     if(b&8){
-      U i=0;while(i<16 && streams[i].self && streams[i].self!=a-8)i++;
-      if(i==16 || end<p || !glSpan(p,end-p+1))return 0;
+      U i=0;while(i<STREAM_COUNT && streams[i].self && streams[i].self!=a-8)i++;
+      if(i==STREAM_COUNT || end<p || !glSpan(p,end-p+1)){
+        boot.glArg=i;boot.glRet=p;return 0;
+      }
       streams[i]=(InputStream){a-8,a+84,p,end-p,0};
     }
     put(a+16,p);put(a+20,p);put(a+24,end);
@@ -35,7 +38,7 @@ static int streamIO(const char *name,U *result){
     put(a+20,0);return 1;
   }
   if(shooter==VF5 && same(name,"_ZNSt8ios_baseD2Ev")){
-    for(U i=0;i<16;i++)if(streams[i].ios==a)streams[i]=(InputStream){0};
+    for(U i=0;i<STREAM_COUNT;i++)if(streams[i].ios==a)streams[i]=(InputStream){0};
     return 1;
   }
   if(same(name,"_ZNSt8ios_baseD2Ev")||same(name,"_ZNSt6localeD1Ev")||
@@ -96,7 +99,7 @@ static int streamIO(const char *name,U *result){
   U string=prefix(name,"_ZNSt19basic_istringstream");
   U self=same(name,"_ZNSi5tellgEv")?b:check?a-64:file?a-8:a;
   InputStream *s=0;
-  for(U i=0;i<16;i++){
+  for(U i=0;i<STREAM_COUNT;i++){
     if(streams[i].self==self){s=streams+i;break;}
     if(!streams[i].self && !s)s=streams+i;
   }
