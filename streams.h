@@ -5,6 +5,7 @@ static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
     if(shooter==VF5){
+      put(0x85f7ba0,88);put(0x85f7754,0x85f7bac);put(0x85f7758,0x85f7bc0);
       put(0x85f7798,92);
       put(0x85f7c2c,0x85f77a4);put(0x85f7c30,0x85f77b8);
     }

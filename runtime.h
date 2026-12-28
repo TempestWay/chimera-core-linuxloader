@@ -388,6 +388,8 @@ static int runtime(const char *name) {
       U x=i<len?get(p+i*4):0,y=get(b+i*4);
       if(x!=y || i==len){result=x<y?~0u:x>y?1:0;break;}
     }
+  }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEED1Ev")){
+    put(a,0);
   }else if(PAD_GAME && IS("iswspace")){
     result=a==32 || (a>=9 && a<=13) || a==0x3000;
   }else if(PAD_GAME && IS("_ZNSt6localeC1Ev")){

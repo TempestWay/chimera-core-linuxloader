@@ -43,6 +43,8 @@ static U format(U dst, U cap, U fmt, U args) {
         }
       }
     }
+    // i386 long is one argument word, just like int.
+    if (PAD_GAME && c=='l' && *address(fmt+i+1)!='l')c=*address(fmt+(++i));
     if (c == 'f') {
       double x = read64(args);
       args += 8;
