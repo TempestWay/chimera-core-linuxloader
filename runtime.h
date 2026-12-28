@@ -984,7 +984,7 @@ static int runtime(const char *name) {
       "GL_ARB_multitexture GL_ARB_vertex_buffer_object GL_ARB_vertex_program "
       "GL_ARB_fragment_program GL_EXT_texture_compression_s3tc GL_EXT_framebuffer_object "
       "GL_ARB_shader_objects GL_ARB_vertex_shader GL_ARB_fragment_shader GL_ARB_texture_rectangle"};
-    if((shooter==LGJ || shooter==LGJSP || shooter==VT3) && a==0x1f03){
+    if((shooter==LGJ || shooter==LGJSP || shooter==VT3 || shooter==VF5FS) && a==0x1f03){
       const char extra[]=" GL_ARB_depth_texture GL_ARB_shadow GL_ARB_texture_non_power_of_two"
         " GL_ARB_texture_float GL_ARB_half_float_pixel GL_EXT_packed_depth_stencil"
         " GL_EXT_texture_filter_anisotropic GL_NV_gpu_program_parameters";

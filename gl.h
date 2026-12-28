@@ -998,7 +998,22 @@ arraysAndDraw:
       gpu(217,(uint64_t)&args,0,0,0,0);
     }
     U sum=0;for(U j=0;j<64;j++)sum|=pixel[j];
-    U row[]={0xf5000002,glCalls,activeFbo,b,get(sp),view[2],view[3],sum,ghostClients,ghostReady};
+    U mask=0,depth=0;
+    if(!glInt(0x88ed) && !glInt(0xd02) && !glInt(0xd03) && !glInt(0xd04) && glInt(0xc02)){
+      for(U i=0;i<8;i++){
+        U out[2]={0};
+        struct {U x,y,w,h,format,type;U *p;} read={view[2]*(i+1)/9,view[3]/2,1,1,0x1908,0x1401,out};
+        gpu(217,(uint64_t)&read,0,0,0,0);
+        if(out[0]&0xffffff)mask|=1<<i;
+        if((out[0]&0xffffff)!=0xffffff)mask|=256<<i;
+        if(glInt(0xd56)){
+          read.format=0x1902;read.type=0x1406;out[0]=0;
+          gpu(217,(uint64_t)&read,0,0,0,0);
+          if(out[0]!=0x3f800000)depth|=1<<i;
+        }
+      }
+    }
+    U row[]={0xf5000002,glCalls,activeFbo,b,get(sp),view[2],view[3],sum,mask,depth};
     memcpy(boot.log[boot.logCount++%48],row,sizeof row);
   }
   if (code == 109) {
