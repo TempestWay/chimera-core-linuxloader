@@ -30,8 +30,14 @@ static U format(U dst, U cap, U fmt, U args) {
         break;
       }
     }
-    U prec = 6;
+    U prec = 6, stringLimit = 65536;
     if (c == '.') {
+      if (*address(fmt+i+1)=='*' && *address(fmt+i+2)=='s') {
+        U limit=get(args);
+        args+=4;
+        if(limit<stringLimit)stringLimit=limit;
+        i++;
+      }
       prec = 0;
       c = *address(fmt + (++i));
       while (c >= '0' && c <= '9') {
@@ -80,7 +86,7 @@ static U format(U dst, U cap, U fmt, U args) {
     U v = get(args);
     args += 4;
     if (c == 's') {
-      for (U j = 0; j < 65536 && !boot.error; j++) {
+      for (U j = 0; j < stringLimit && !boot.error; j++) {
         B ch = *address(v + j);
         if (!ch)
           break;
