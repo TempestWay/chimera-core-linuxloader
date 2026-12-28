@@ -189,7 +189,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-#define MIXED_ARRAYS (ghost || shooter==OR2)
+#define MIXED_ARRAYS (ghost || shooter==OR2 || shooter==VF5)
 static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
