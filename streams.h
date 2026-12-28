@@ -94,6 +94,23 @@ static int streamIO(const char *name,U *result){
     if(file)releaseBlock(s->data);
     s->self=0;return 1;
   }
+  if(same(name,"_ZNSi5seekgElSt12_Ios_Seekdir")){
+    int64_t pos=(int64_t)(n==2?s->size:n==1?s->pos:0)+(int)b;
+    if(n>2 || pos<0 || pos>s->size)put(s->ios+20,4);
+    else{s->pos=(U)pos;put(s->ios+20,0);}
+    return 1;
+  }
+  if(same(name,"_ZNSi5tellgEv")){
+    *result=s->pos;r[2]=0;return 1;
+  }
+  if(same(name,"_ZNSi4readEPci")){
+    U take=n<s->size-s->pos?n:s->size-s->pos;
+    if(take && !glSpan(b,take))return 0;
+    if(take)memcpy(address(b),address(s->data+s->pos),take);
+    s->pos+=take;put(a+4,take);
+    if(take<n)put(s->ios+20,6);
+    return 1;
+  }
   if(same(name,"_ZNSi5ungetEv")){
     if(s->pos)s->pos--;
     put(s->ios+20,0);return 1;

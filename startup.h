@@ -479,6 +479,11 @@ static void step(void) {
           fp[top]=x-q*y;
           U low=__builtin_fabs(q)<0x1p52?((U)(int64_t)q&7):0;
           sw=(sw&~0x4700)|((low&1)<<9)|((low&2)<<13)|((low&4)<<6);
+        }else if(m==0xfb){
+          double x=fp[top];
+          fp[top]=sine(x);top=(top-1)&7;
+          fp[top]=sine(x+1.5707963267948966);
+          sw&=~0x400;
         }else if(m==0xfe || m==0xff){
           fp[top]=sine(fp[top]+(m==0xff?1.5707963267948966:0));
           sw&=~0x400;

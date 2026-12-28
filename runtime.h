@@ -944,6 +944,16 @@ static int runtime(const char *name) {
            IS("_ZNSs4_Rep10_M_destroyERKSaIcE")) {
   } else if(IS("_ZNSsC1Ev")||IS("_ZNSsaSEPKc")){
     assign(a,b,IS("_ZNSsC1Ev")?0:length(b),0);result=a;
+  } else if(PAD_GAME && IS("_ZNSs5clearEv")){
+    assign(a,0,0,0);
+  } else if(PAD_GAME && IS("_ZNSs7reserveEj")){
+    U size=strsize(a);
+    if(b>size){
+      if(b>1048576 || heap>BASE+sizeof image-b-32)return 0;
+      U base=heap;
+      assign(a,get(a),size,0);
+      put(base+4,b);heap=base+((b+16)&~3u);
+    }
   } else if(IS("_ZNSsD1Ev")){
     put(a,0);
   } else if (IS("_ZNSsC1ERKSs") || (PAD_GAME && IS("_ZNSsC2ERKSs"))) {
@@ -970,7 +980,7 @@ static int runtime(const char *name) {
     result = a;
   } else if (fileIO(name, &result, sp)) {
     if(IS("lseek64"))r[2]=result==~0u?~0u:0;
-  } else if(gunGame && IS("__xstat")){
+  } else if(gunGame && (IS("__xstat") || (PAD_GAME && IS("__xstat64")))){
     if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
       memcpy(boot.missing[boot.missed++],boot.path,95);
     put((ghost?0xaec0800:rambo||shooter?(CAB_SYS+0x0800):0xa7d0800),2);result=~0u;
