@@ -33,6 +33,11 @@ static int jvs(U p) {
       i++;
       break;
     case 0x10: {
+      if(shooter){
+        const char board[]="SEGA CORPORATION;I/O BD JVS;837-14572;Ver1.00;2005/10";
+        for(U j=0;j<sizeof board;j++)out[w++]=board[j];
+        break;
+      }
       const char id[] =
           "SEGA ENTERPRISESLTD.;I/O BD JVS;837-13551;Ver1.00;98/10";
       for (U j = 0; j < sizeof id; j++)

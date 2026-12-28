@@ -272,12 +272,12 @@ static void step(void) {
   if(shooter){
     static const U cabinet[][3]={
 #define CABINET(x) {x##_amDongleInit,x##_amDongleUpdate,x##_amDongleIsAvailable}
-      CABINET(LGJ),CABINET(LGJSP),CABINET(HOTD4SP),CABINET(HOTDEX)
+      CABINET(LGJ),CABINET(LGJSP),CABINET(HOTD4SP),CABINET(HOTDEX),CABINET(EXTEST)
 #undef CABINET
     };
-    const U *api=cabinet[shooter-1];init=api[0];update=api[1];available=api[2];
+    const U *api=cabinet[shooter==HOTDEX && testBoot?4:shooter-1];init=api[0];update=api[1];available=api[2];
   }
-  if(!(gunGame && !rambo && !ghost && shooter!=LGJ && shooter!=LGJSP && testBoot) && (ip==init || ip==update || ip==available)){
+  if(!(gunGame && !rambo && !ghost && (!shooter || shooter==HOTD4SP) && testBoot) && (ip==init || ip==update || ip==available)){
     r[0]=ip==available;
     boot.pc = pop();
     return;
@@ -409,6 +409,11 @@ static void step(void) {
       if (k == 0) {
         top = (top - 1) & 7;
         fp[top] = read64(a);
+      } else if(k==1){
+        // FISTTP m64int truncates independently of the x87 rounding mode.
+        double x=fp[top];
+        uint64_t v=x>=-0x1p63 && x<0x1p63?(uint64_t)(int64_t)x:1ull<<63;
+        put(a,v);put(a+4,v>>32);top=(top+1)&7;
       } else if (k == 2 || k == 3) {
         write64(a, fp[top]);
         if (k == 3)
@@ -873,7 +878,7 @@ static void step(void) {
         break;
       }
       U a = ea(m);
-      if ((op == 0xdf && k == 7) || k == 2 || k == 3) {
+      if ((op == 0xdf && k == 7) || k == 1 || k == 2 || k == 3) {
         int64_t v = (int64_t)fp[top];
         if (k == 7) {
           put(a, v);

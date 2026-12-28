@@ -184,6 +184,9 @@ static int packedOp(U code){
 static U mxcsr=0x1f80;
 static void extended(void) {
   U code = byte();
+  if(code==0x18 || code==0x1f){
+    U m=byte();if(m<192)ea(m);return;
+  }
   if(packedOp(code))return;
   if (code >= 128 && code < 144) {
     U d = imm();

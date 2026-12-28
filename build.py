@@ -36,7 +36,8 @@ patches=(source/"patching/patch.c").read_text(encoding="utf8")
 with (out/"profile.h").open("a") as f:
     for prefix,game_id in (("ABC",profile),("HOTD4","THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC"),("RAMBO","RAMBO_SBQL"),("GSEVO","GHOST_SQUAD_EVOLUTION_SBNJ"),
                            ("LGJ","LETS_GO_JUNGLE_SBLU_REVA"),("LGJSP","LETS_GO_JUNGLE_SBNR_SPECIAL"),
-                           ("HOTD4SP","THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB"),("HOTDEX","THE_HOUSE_OF_THE_DEAD_EX_SBRC")):
+                           ("HOTD4SP","THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB"),("HOTDEX","THE_HOUSE_OF_THE_DEAD_EX_SBRC"),
+                           ("EXTEST","THE_HOUSE_OF_THE_DEAD_EX_SBRC_TEST")):
         patch=patches.rsplit("case "+game_id+":",1)[1].split("break;",1)[0]
         hooks=dict((fn,addr) for addr,fn in re.findall(r"detourFunction\((0x[0-9a-fA-F]+), (amDongle\w+)\)",patch))
         for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
