@@ -116,7 +116,7 @@ static int runtime(const char *name) {
     }else if(IS("ioctl") && b==0x541b)put(n,ready[j]);
     else if(IS("tcgetattr")){if(!glSpan(b,60))return 0;memset(address(b),0,60);}
   }else if(shooter==OR2 && IS("select") && (a==89||a==90))result=1;
-  else if(shooter==OR2 && IS("glutBitmapWidth"))result=15;
+  else if(shooter==OR2 && IS("glutBitmapWidth"))result=10;
   else if(shooter==OR2 && IS("glutBitmapCharacter")){
     if(newRaster){
       float v[16]={0};
@@ -132,7 +132,7 @@ static int runtime(const char *name) {
       glyphs[glyphCount].x=glyphX;glyphs[glyphCount].y=glyphY;
       glyphs[glyphCount].color=glyphColor;glyphs[glyphCount++].c=b;
     }
-    glyphX+=15;
+    glyphX+=10;
   }
   else if(PAD_GAME && IS("regexec"))result=cabinetMatch(get(a),b,n,boot.args[3]);
   else if(PAD_GAME && IS("regcomp")){
@@ -517,7 +517,7 @@ static int runtime(const char *name) {
     if (!get(a))
       return 0;
     put(a, get(a) - 1);
-  } else if((shooter==LGJ || shooter==LGJSP) && IS("getenv") &&
+  } else if((shooter==LGJ || shooter==LGJSP || shooter==VT3) && IS("getenv") &&
             (pathIs(a,"TEA_DIR") || pathIs(a,"GLIBCPP_FORCE_NEW") || pathIs(a,"LD_LIBRARY_PATH"))){
     const char *env=pathIs(a,"TEA_DIR")?"/home/disk0":pathIs(a,"GLIBCPP_FORCE_NEW")?"1":
                     "/home/disk0/:/usr/local/ssound/final1.5/lib";
@@ -1100,6 +1100,18 @@ static int runtime(const char *name) {
         while(*address(src)>32 && src-start<1048576)src++;
         if(!glSpan(dst,src-start+1)||!glSpan(start,src-start))return 0;
         memcpy(address(dst),address(start),src-start);*address(dst+src-start)=0;
+      }else if(shooter==OR2 && c=='0' && *address(fmt)=='8' && *address(fmt+1)=='x'){
+        fmt+=2;
+        U v=0;
+        while(src-start<8){
+          U d=*address(src);
+          if(d>='0' && d<='9')d-='0';
+          else if((d|32)>='a' && (d|32)<='f')d=(d|32)-'a'+10;
+          else break;
+          v=v*16+d;src++;
+        }
+        if(src==start)break;
+        put(dst,v);
       }else if(c=='d'||c=='u'){
         int neg=*address(src)=='-';
         if(neg||*address(src)=='+')src++;

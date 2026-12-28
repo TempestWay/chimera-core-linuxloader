@@ -5,9 +5,9 @@ static int glyphX,glyphY;
 static struct {int x,y;U color,c;} glyphs[4096];
 static void drawGlyphs(void){
   for(U g=0;g<glyphCount;g++){
-    for(int j=0;j<24;j++)for(int i=0;i<15;i++){
+    for(int j=0;j<24;j++)for(int i=0;i<10;i++){
       U x=glyphs[g].x+i,y=glyphs[g].y+j;
-      if(x<VIDEO_W && y<VIDEO_H && (font[glyphs[g].c][j]&(1<<i)))
+      if(x<VIDEO_W && y<VIDEO_H && (font[glyphs[g].c][j]&(3<<(i*3/2))))
         pixels[y*VIDEO_W+x]=glyphs[g].color;
     }
   }
