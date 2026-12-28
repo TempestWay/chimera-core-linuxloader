@@ -222,6 +222,7 @@ static void step(void) {
   if(((ip==0x82cc52c && shooter==LGJ) || (ip==0x82eeb34 && shooter==LGJSP)) &&
      jungleLineSearch())return;
   if(ip>=PROC_BASE){
+    if(shooter && ip==0xffffff44){r[0]=0;boot.pc=pop();return;}
     if(shooter==HOTDEX && ip==0xffffff48){
       sp+=16;psmPending=r[0]!=0;r[0]=0;boot.pc=pop();return;
     }

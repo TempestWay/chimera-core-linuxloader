@@ -399,6 +399,15 @@ static int runtime(const char *name) {
     result=1;
   } else if(ghost && (IS("alcGetError")||IS("alcProcessContext")||IS("alcDestroyContext")||
       IS("alGetError")||IS("alListener3f")||IS("alListenerfv")||IS("alSource3f")||IS("alSourcefv"))){
+  } else if(shooter && shooter<=HOTD4SP && IS("dlopen")){
+    // Match the pinned loader's single-function libkswapapi.so in memory.
+    if(a){
+      U start=a;
+      for(U i=0;i<256 && *address(a+i);i++)if(*address(a+i)=='/')start=a+i+1;
+      if(pathIs(start,"libkswapapi.so"))result=0x4b53;
+    }
+  } else if(shooter && a==0x4b53 && IS("dlsym")){
+    if(pathIs(b,"kswap_collect"))result=0xffffff44;
   } else if(ghost && IS("dlopen")){
     result=pathIs(a,"./snd_util.so") && loadGhostSound()?1:0;
   } else if(ghost && IS("dlerror")){
