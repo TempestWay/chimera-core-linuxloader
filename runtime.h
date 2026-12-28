@@ -1048,6 +1048,14 @@ static int runtime(const char *name) {
   else if (IS("open") && pathIs(a, "/dev/i2c/0"))
     result = I2C;
   else if (IS("close") && (a == LBB || a == I2C)) {
+  } else if(shooter==VF5FS && IS("ioctl") && !a && b==0x541b){
+    // The cabinet console has no keyboard byte stream. Controls use JVS.
+    if(!glSpan(n,4))return 0;
+    put(n,0);
+  } else if(shooter==VF5FS && IS("pthread_exit") && current){
+    r[0]=a;ip=0xffffffd0;return 1;
+  } else if(shooter==VF5FS && IS("syscall") && a==224){
+    result=current+1;
   } else if (IS("ioctl") && a >= 200 && a < 256) {
     if (b == 0x8927) {
       *address(n + 16) = 1;
