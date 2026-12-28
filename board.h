@@ -2,7 +2,7 @@ enum { PCI = 0x71000000, LBB = 42, I2C = 43 };
 static U ports[0x600] = {[0x538] = 0xf9c};
 enum { SRAM_BYTES=180224, JUNGLE_SRAM_BYTES=262144 };
 static U sramBytes(void){
-  return shooter==LGJ || shooter==LGJSP ? JUNGLE_SRAM_BYTES : SRAM_BYTES;
+  return shooter==LGJ || shooter==LGJSP || PAD_GAME ? JUNGLE_SRAM_BYTES : SRAM_BYTES;
 }
 static B nv[4352 + JUNGLE_SRAM_BYTES + 1], shared[524288],
     pci[256] = {[64] = 1, [65] = 4, [88] = 1, [89] = 5};

@@ -33,7 +33,7 @@ static void cabinetMode(U count,U list){
   U total=w>1360?w+320:1792;
   put(count,1);put(list,mode+64);put(mode+64,mode);
   put(mode,shooter?(total*795*60+999)/1000:85500);put(mode+4,w|((w+64)<<16));put(mode+8,(w+176)|(total<<16));
-  put(mode+12,768<<16);put(mode+16,771|(778<<16));put(mode+20,795);
+  put(mode+12,VIDEO_H<<16);put(mode+16,(VIDEO_H+3)|((VIDEO_H+10)<<16));put(mode+20,VIDEO_H+27);
 }
 static int runtime(const char *name) {
   static U completed[12],mainWait;
@@ -43,7 +43,45 @@ static int runtime(const char *name) {
   if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
   if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(shooter && (IS("glXQueryServerString")||IS("glXGetClientString"))){
+  if(PAD_GAME && IS("XF86VidModeGetViewPort")){
+    put(n,0);put(boot.args[3],0);result=1;
+  }else if(PAD_GAME && IS("XF86VidModeGetModeLine")){
+    cabinetMode((CAB_SYS+0x60b0),(CAB_SYS+0x60b4));
+    put(n,get(CAB_SYS+0x6000));memcpy(address(boot.args[3]),address(CAB_SYS+0x6004),36);result=1;
+  }else if(shooter==OR2 && IS("open") && (pathIs(a,"/dev/tts/0") || pathIs(a,"/dev/tts/1"))){
+    result=88+(*address(a+9)-'0');
+  }else if(shooter==OR2 && (a==88 || a==89) && (IS("read")||IS("write")||IS("ioctl")||
+           IS("tcflush")||IS("tcsetattr")||IS("tcgetattr")||IS("fcntl")||IS("close"))){
+    static B packet[2][7],status[2]={17,17},used[2],ready[2],busy[2];
+    U j=a-88;
+    if(IS("write")){
+      if(!glSpan(b,n))return 0;
+      for(U i=0;i<n;i++){
+        packet[j][used[j]++]=*address(b+i);
+        if(used[j]==4){
+          U cmd=packet[j][0];
+          status[j]=cmd==0x81?17:cmd==0xfc && !busy[j]?68:0;
+          if(cmd==0xfc)busy[j]=1;
+          ready[j]=1;
+          if(n!=7)used[j]=0;
+        }
+        if(used[j]==7)used[j]=0;
+      }
+      result=n;
+    }else if(IS("read") && n && ready[j]){
+      *address(b)=status[j];ready[j]=0;result=1;
+    }else if(IS("ioctl") && b==0x541b)put(n,ready[j]);
+    else if(IS("tcgetattr")){if(!glSpan(b,60))return 0;memset(address(b),0,60);}
+  }else if(shooter==OR2 && IS("select") && (a==89||a==90))result=1;
+  else if(PAD_GAME && IS("regcomp")){
+    U len=length(b);
+    if(len>1023)return 0;
+    U copy=allocateBlock(len+1);
+    if(!copy)return 0;
+    memcpy(address(copy),address(b),len+1);put(a,copy);put(a+4,n);
+    if(boot.logCount<48)memcpy(boot.log[boot.logCount++],address(copy),len<95?len:95);
+  }else if(PAD_GAME && IS("regfree")){releaseBlock(get(a));put(a,0);}
+  else if(shooter && (IS("glXQueryServerString")||IS("glXGetClientString"))){
     U key=IS("glXGetClientString")?b:n;
     const char *value=key==1?"NVIDIA Corporation":key==2?"1.3":"GLX_SGIX_fbconfig GLX_SGIX_pbuffer GLX_ARB_get_proc_address GLX_SGI_video_sync";
     result=(CAB_SYS+0xc000)+128*(key&3);
@@ -653,8 +691,8 @@ static int runtime(const char *name) {
   }
   else if(IS("__cxa_guard_acquire"))result=!*address(a);
   else if(IS("__cxa_guard_release"))*address(a)=1;
-  else if(shooter && IS("__fixunssfdi")){
-    float value=fl(a);
+  else if(shooter && (IS("__fixunssfdi")||IS("__fixunsdfdi"))){
+    double value=IS("__fixunsdfdi")?read64(sp+4):fl(a);
     uint64_t v=!(value>0)?0:value>=0x1p64f?~0ull:(uint64_t)value;
     result=(U)v;r[2]=v>>32;
   }
