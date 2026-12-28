@@ -1293,13 +1293,41 @@ static int runtime(const char *name) {
       if(!*address(src)){if(!result)result=~0u;break;}
       U dst=get(sp+12+result*4),start=src;
       c=*address(fmt++);
-      U width=0;
+      U width=0,isLong=0;
       if(PAD_GAME && *address(fmt-1)!='0'){
         while(c>='0' && c<='9'){width=width*10+c-'0';c=*address(fmt++);}
-        if(c=='l')c=*address(fmt++);
+        if(c=='l'){isLong=1;c=*address(fmt++);}
       }
-      if(!width)width=1048576;
-      if(c=='s'){
+      if(!width || width>1048576)width=1048576;
+      if(shooter==VF5 && (c=='f'||c=='e'||c=='g')){
+        int neg=*address(src)=='-';
+        if(neg || *address(src)=='+')src++;
+        U digits=0,dot=0;double v=0,scale=1;
+        while(src-start<width){
+          U digit=*address(src);
+          if(!dot && digit=='.'){dot=1;src++;continue;}
+          if(digit-'0'>9)break;
+          if(dot){scale*=0.1;v+=scale*(digit-'0');}
+          else v=v*10+(digit-'0');
+          digits++;src++;
+        }
+        if(!digits)break;
+        if(src-start<width && (*address(src)|32)=='e'){
+          U q=src+1,e=0;
+          int down=*address(q)=='-';
+          if(down || *address(q)=='+')q++;
+          if(q-start<width && (U)(*address(q)-'0')<10){
+            src=q;
+            while(src-start<width && (U)(*address(src)-'0')<10){
+              if(e<400)e=e*10+*address(src)-'0';
+              src++;
+            }
+            while(e--)v*=down?0.1:10;
+          }
+        }
+        if(neg)v=-v;
+        if(isLong)write64(dst,v);else put(dst,bits((float)v));
+      }else if(c=='s'){
         while(*address(src)>32 && src-start<width && src-start<1048576)src++;
         if(!glSpan(dst,src-start+1)||!glSpan(start,src-start))return 0;
         memcpy(address(dst),address(start),src-start);*address(dst+src-start)=0;
