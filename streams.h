@@ -6,6 +6,7 @@ static int streamIO(const char *name,U *result){
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
     if(shooter==VF5){
       put(0x85f7ba0,88);put(0x85f7754,0x85f7bac);put(0x85f7758,0x85f7bc0);
+      put(0x85f77c0,144);put(0x85f7974,0x85f77cc);put(0x85f7978,0x85f77e0);
       put(0x85f7798,92);
       put(0x85f7c2c,0x85f77a4);put(0x85f7c30,0x85f77b8);
     }
@@ -34,6 +35,11 @@ static int streamIO(const char *name,U *result){
   if(shooter==VF5 && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
     put(a+44,b);
     U p=get(a+80),end=p+strsize(a+80);
+    if(b&8){
+      U i=0;while(i<16 && streams[i].self && streams[i].self!=a-8)i++;
+      if(i==16 || end<p || !glSpan(p,end-p+1))return 0;
+      streams[i]=(InputStream){a-8,a+84,p,end-p,0};
+    }
     put(a+16,p);put(a+20,p);put(a+24,end);
     put(a+28,p);put(a+32,p);put(a+36,end);
     return 1;
@@ -153,6 +159,17 @@ static int streamIO(const char *name,U *result){
     assign(b,s->data+first,s->pos-first,0);
     put(s->ios+20,s->pos==first?6:s->pos==s->size?2:0);
     return 1;
+  }
+  if(shooter==VF5 && same(name,"_ZNSi7getlineEPcic")){
+    U start=s->pos;
+    if(!n || n>1048576 || !glSpan(b,n))return 0;
+    while(s->pos<s->size && s->pos-start<n-1 && *address(s->data+s->pos)!=(B)boot.args[3])s->pos++;
+    U used=s->pos-start;
+    memcpy(address(b),address(s->data+start),used);*address(b+used)=0;
+    if(s->pos==s->size)put(s->ios+20,used?2:6);
+    else if(*address(s->data+s->pos)==(B)boot.args[3])s->pos++;
+    else put(s->ios+20,4);
+    put(a+4,s->pos-start);return 1;
   }
   if(same(name,"_ZNSi5ungetEv")){
     if(s->pos)s->pos--;
