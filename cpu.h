@@ -182,8 +182,16 @@ static int packedOp(U code){
   return 1;
 }
 static U mxcsr=0x1f80;
+static U rotateRight(U x,U width,U n){
+  U shift=n%width;
+  if(shift)x=(x>>shift)|(x<<(width-shift));
+  cf=(x>>(width-1))&1;
+  if(n==1)of=cf^((x>>(width-2))&1);
+  return x;
+}
 static void extended(void) {
   U code = byte();
+  if(code>=0xc8 && code<=0xcf){r[code&7]=__builtin_bswap32(r[code&7]);return;}
   if(code==0x18 || code==0x1f){
     U m=byte();if(m<192)ea(m);return;
   }

@@ -843,6 +843,7 @@ static void step(void) {
           writeop(m,a,size,x);
           break;
         }
+        if(k==1){writeop(m,a,size,rotateRight(x,size,n));break;}
         cf = k == 4 ? (x >> (32 - n)) & 1 : (x >> (n - 1)) & 1;
         if (k == 4)
           x <<= n;
@@ -1040,6 +1041,7 @@ static void step(void) {
                           : r[1]) &
             31;
       if (n) {
+        if(k==1){writeop(m,a,8,rotateRight(x,8,n));break;}
         cf = k == 4 ? (n > 8 ? 0 : (x >> (8 - n)) & 1) : (x >> (n - 1)) & 1;
         if (k == 4)
           x <<= n;
