@@ -1,6 +1,10 @@
 enum { PCI = 0x71000000, LBB = 42, I2C = 43 };
 static U ports[0x600] = {[0x538] = 0xf9c};
-static B nv[4352 + 180224 + 1], shared[524288],
+enum { SRAM_BYTES=180224, JUNGLE_SRAM_BYTES=262144 };
+static U sramBytes(void){
+  return shooter==LGJ || shooter==LGJSP ? JUNGLE_SRAM_BYTES : SRAM_BYTES;
+}
+static B nv[4352 + JUNGLE_SRAM_BYTES + 1], shared[524288],
     pci[256] = {[64] = 1, [65] = 4, [88] = 1, [89] = 5};
 static U pending, cursor, latch;
 static int pathIs(U a, const char *path) {
@@ -39,7 +43,7 @@ static int device(U fd, U cmd, U p) {
   case 0x600: {
     U mem = get(p + (cmd == 0x601 ? 0 : 4)),
       off = get(p + (cmd == 0x601 ? 4 : 0)), n = get(p + 8);
-    if (off > 180224 || n > 180224 - off)
+    if (off > sramBytes() || n > sramBytes() - off)
       return 0;
     for (U i = 0; i < n; i++) {
       B *v = nv + 4352 + off + i;

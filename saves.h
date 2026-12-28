@@ -3,13 +3,13 @@
 #include "jsmn.h"
 
 static int saveError;
-enum { EEPROM_BYTES=4352, SRAM_BYTES=180224 };
+enum { EEPROM_BYTES=4352 };
 API int GetSaveDataFileCount(void){return 2;}
 API const char *GetSaveDataFileName(int i){
   return i==0?"eeprom.bin":i==1?"sram.bin":0;
 }
 API int64_t GetSaveDataFileSize(int i){
-  return i==0?EEPROM_BYTES:i==1?SRAM_BYTES:-1;
+  return i==0?EEPROM_BYTES:i==1?(int)sramBytes():-1;
 }
 API const B *GetSaveDataFileBuffer(int i){
   return i==0?nv:i==1?nv+EEPROM_BYTES:0;
@@ -115,7 +115,7 @@ static int loadSettingsAndSaves(void){
 
 // Freestanding equivalent of the kit's SaveData.qml endpoint. Only write
 // the temporary Waterbox mount handed to us for an explicit export.
-static KEEP B saveZip[EEPROM_BYTES+SRAM_BYTES+256];
+static KEEP B saveZip[EEPROM_BYTES+JUNGLE_SRAM_BYTES+256];
 static KEEP int didExport;
 static B *zip16(B *p,U x){*p++=x; *p++=x>>8; return p;}
 static B *zip32(B *p,U x){return zip16(zip16(p,x),x>>16);}
@@ -173,9 +173,11 @@ API uintptr_t WindowRequest(int32_t len){
   if(same(op,"describe"))
     return (uintptr_t)"{\"properties\":[{\"name\":\"files\"},{\"name\":\"count\"},{\"name\":\"last\"},{\"name\":\"suggested\"}]}";
   if(same(op,"get")){
-#define ABC_SAVE_INFO "{\"properties\":{\"files\":\"eeprom.bin (4352)\\nsram.bin (180224)\",\"count\":2,\"suggested\":\"{game} {date}.zip\",\"last\":"
-    return (uintptr_t)(didExport?ABC_SAVE_INFO "\"Save ZIP\"}}":ABC_SAVE_INFO "\"\"}}");
-#undef ABC_SAVE_INFO
+#define SAVE_INFO(bytes) "{\"properties\":{\"files\":\"eeprom.bin (4352)\\nsram.bin (" bytes ")\",\"count\":2,\"suggested\":\"{game} {date}.zip\",\"last\":"
+    if(sramBytes()==JUNGLE_SRAM_BYTES)
+      return (uintptr_t)(didExport?SAVE_INFO("262144") "\"Save ZIP\"}}":SAVE_INFO("262144") "\"\"}}");
+    return (uintptr_t)(didExport?SAVE_INFO("180224") "\"Save ZIP\"}}":SAVE_INFO("180224") "\"\"}}");
+#undef SAVE_INFO
   }
   const char *path=stringField(n,"file");
   if(!same(op,"file") || !same(stringField(n,"purpose"),"export") ||
