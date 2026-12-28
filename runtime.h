@@ -155,7 +155,7 @@ static int runtime(const char *name) {
         maps[i].base=base;maps[i].ptr=ptr;maps[i].len=b;result=ptr;break;
       }
     }
-  }else if(shooter==VF5 && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
+  }else if((shooter==VF5 || shooter==VF5FS) && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
     static U saved;
     B delimiters[256]={0};
     for(U i=0;i<1048576 && !boot.error;i++){
@@ -1103,7 +1103,7 @@ static int runtime(const char *name) {
     if(len)assign(a,data,len,1);
     if(size>b+n)assign(a,src+b+n,size-b-n,1);
     result=a;
-  } else if(shooter==VF5 && (IS("_ZNSsC1EjcRKSaIcE") || IS("_ZNSs12_S_constructEjcRKSaIcE") || IS("_ZNSs6resizeEjc"))){
+  } else if((shooter==VF5 || shooter==VF5FS) && (IS("_ZNSsC1EjcRKSaIcE") || IS("_ZNSs12_S_constructEjcRKSaIcE") || IS("_ZNSs6resizeEjc"))){
     int raw=IS("_ZNSs12_S_constructEjcRKSaIcE");
     U size=raw?a:b,keep=IS("_ZNSs6resizeEjc")?strsize(a):0;
     if(size>1048576)return 0;
@@ -1114,7 +1114,7 @@ static int runtime(const char *name) {
     memset(address(p+12+keep),(raw?b:n)&255,size-keep);*address(p+12+size)=0;
     if(!raw)put(a,p+12);
     result=raw?p+12:a;
-  } else if(shooter==VF5 && IS("_ZNSs6insertEjRKSsjj")){
+  } else if((shooter==VF5 || shooter==VF5FS) && IS("_ZNSs6insertEjRKSsjj")){
     U len=strsize(a),src=get(a),other=strsize(n),from=get(n),pos=boot.args[3],count=boot.args[4];
     if(b>len || pos>other || len>1048576 || other>1048576)return 0;
     if(count>other-pos)count=other-pos;
@@ -1244,7 +1244,7 @@ static int runtime(const char *name) {
   } else if(IS("asinf")||IS("acosf")||IS("acos")||IS("asin")){
     double x=IS("asinf")||IS("acosf")?fl(a):read64(sp+4),y=__builtin_sqrt(1-x*x);
     top=(top-1)&7;fp[top]=prefix(name,"asin")?angle(x,y):angle(y,x);
-  } else if(shooter==VF5 && IS("roundf")){
+  } else if((shooter==VF5 || shooter==VF5FS) && IS("roundf")){
     // IEEE binary32, halfway cases round away from zero.
     U mag=a&0x7fffffff,exp=mag>>23;
     if(exp<126)mag=0;
@@ -1321,7 +1321,7 @@ static int runtime(const char *name) {
         if(c=='l'){isLong=1;c=*address(fmt++);}
       }
       if(!width || width>1048576)width=1048576;
-      if(shooter==VF5 && (c=='f'||c=='e'||c=='g')){
+      if((shooter==VF5 || shooter==VF5FS) && (c=='f'||c=='e'||c=='g')){
         int neg=*address(src)=='-';
         if(neg || *address(src)=='+')src++;
         U digits=0,dot=0;double v=0,scale=1;
@@ -1585,6 +1585,8 @@ static int runtime(const char *name) {
     result = a >= 32 && a <= 126;
   else if (IS("isspace"))
     result = a == 32 || (a >= 9 && a <= 13);
+  else if (shooter==VF5FS && (IS("isalnum") || IS("iswalnum") || IS("isalpha")))
+    result = ((a|32)-97u<26) || (!IS("isalpha") && a-48u<10);
   else if (IS("isdigit"))
     result = a >= 48 && a <= 57;
   else if (IS("isxdigit"))
