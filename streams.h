@@ -56,7 +56,7 @@ static int streamIO(const char *name,U *result){
   U file=prefix(name,"_ZNSt13basic_filebuf"),open=file&&prefix(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE4open");
   U check=same(name,"_ZNKSt12__basic_fileIcE7is_openEv");
   U string=prefix(name,"_ZNSt19basic_istringstream");
-  U self=check?a-64:file?a-8:a;
+  U self=same(name,"_ZNSi5tellgEv")?b:check?a-64:file?a-8:a;
   InputStream *s=0;
   for(U i=0;i<16;i++){
     if(streams[i].self==self){s=streams+i;break;}
@@ -101,7 +101,7 @@ static int streamIO(const char *name,U *result){
     return 1;
   }
   if(same(name,"_ZNSi5tellgEv")){
-    *result=s->pos;r[2]=0;return 1;
+    put(a,s->pos);put(a+4,0);put(a+8,0);return 1;
   }
   if(same(name,"_ZNSi4readEPci")){
     U take=n<s->size-s->pos?n:s->size-s->pos;

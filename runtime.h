@@ -944,6 +944,20 @@ static int runtime(const char *name) {
            IS("_ZNSs4_Rep10_M_destroyERKSaIcE")) {
   } else if(IS("_ZNSsC1Ev")||IS("_ZNSsaSEPKc")){
     assign(a,b,IS("_ZNSsC1Ev")?0:length(b),0);result=a;
+  } else if(PAD_GAME && IS("ldiv")){
+    if(!n || (b==0x80000000u && n==~0u))return 0;
+    put(a,(int)b/(int)n);put(a+4,(int)b%(int)n);result=a;
+  } else if(PAD_GAME && IS("_ZNSsC1EPKcjRKSaIcE")){
+    if(n && !glSpan(b,n))return 0;
+    assign(a,b,n,0);result=a;
+  } else if(PAD_GAME && IS("_ZNSs7replaceEjjPKcj")){
+    U size=strsize(a),src=get(a),data=boot.args[3],len=boot.args[4];
+    if(b>size || size>1048576 || len>1048576-size || (len && !glSpan(data,len)))return 0;
+    if(n>size-b)n=size-b;
+    assign(a,src,b,0);
+    if(len)assign(a,data,len,1);
+    if(size>b+n)assign(a,src+b+n,size-b-n,1);
+    result=a;
   } else if(PAD_GAME && IS("_ZNSs5clearEv")){
     assign(a,0,0,0);
   } else if(PAD_GAME && IS("_ZNSs7reserveEj")){
@@ -1362,5 +1376,6 @@ static int runtime(const char *name) {
     return 0;
   r[0] = result;
   ip = pop();
+  if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv")))sp+=4;
   return 1;
 }
