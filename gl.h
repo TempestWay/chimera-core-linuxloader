@@ -189,6 +189,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
+#define MIXED_ARRAYS (ghost || shooter==OR2)
 static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
@@ -286,7 +287,7 @@ static int fastGL(const char *name,U *result){
     case 'G':if(same(name,"glGetError"))op=188;break;
   }
   if(!op)return 0;
-  if(ghost && (op==1113||op==1115||op==166||op==173)){
+  if(MIXED_ARRAYS && (op==1113||op==1115||op==166||op==173)){
     U key=boot.args[0];
     U i=(op==166||op==173)?13+key:key==0x8074?0:key==0x8075?1:
       key==0x8076?2:key==0x845e?3:key==0x8457?4:key==0x8078?5+texUnit:31;
@@ -730,7 +731,7 @@ arraysAndDraw:
     U id=pointerOp==1125?0:pointerOp==1120?1:pointerOp==1112?2:pointerOp==1184?3:
          pointerOp==1163?4:pointerOp==1124?5+texUnit:13+a;
     Client *t=arrays+id;t->base=0;
-    if(ghost){
+    if(MIXED_ARRAYS){
       captured[id]=vertexBuffer;
       if(vertexBuffer)ghostReady|=1u<<id;
       else ghostReady&=~(1u<<id);
@@ -747,7 +748,7 @@ arraysAndDraw:
       if(!size||!components||components>4||stride>65536||!glSpan(p,components*size))return 0;
       t->base=p;t->width=components*size;t->step=stride?stride:t->width;t->op=pointerOp;t->unit=texUnit;
       for(U i=0;i<n;i++)((U*)t->layout)[i]=get(sp+4+i*4);
-      if(ghost)ghostReady|=1u<<id;
+      if(MIXED_ARRAYS)ghostReady|=1u<<id;
       if(id==0||id==13){clientBase=0;arrayConfigured=1;}
       return 1;
     }
@@ -769,7 +770,7 @@ arraysAndDraw:
         U v=get(src+i*size)&(size==1?255:size==2?65535:~0u);if(v>high)high=v;
       }
     }
-    if(pointerOp && indexBuffer && ghost){
+    if(pointerOp && indexBuffer && MIXED_ARRAYS){
       U type=get(sp+12),width=type==0x1403?2:type==0x1405?4:type==0x1401?1:0;
       U offset=get(sp+16),capacity=0;
       if(!b)return 1;
@@ -788,8 +789,8 @@ arraysAndDraw:
     }
     for(U i=0;i<29;i++){
       Client*t=arrays+i;if(!t->base)continue;
-      if(ghost && !(ghostClients&(1u<<i)))continue;
-      if(pointerOp&&indexBuffer&&!ghost)return 0;
+      if(MIXED_ARRAYS && !(ghostClients&(1u<<i)))continue;
+      if(pointerOp&&indexBuffer&&!MIXED_ARRAYS)return 0;
       uint64_t len=(uint64_t)high*t->step+t->width;
       if(len>sizeof image||!glSpan(t->base,len))return 0;
       if(!t->vbo){
@@ -806,12 +807,12 @@ arraysAndDraw:
       if(t->op==1124)checkedGL(1126,(uint64_t)&unit,0,0,0,0);
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
-    if(ghost)syncGhostArrays();
+    if(MIXED_ARRAYS)syncGhostArrays();
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
     U offset = get(sp + 4 + count * 4);
-    if(ghost && pointerOp==170 && indexBuffer){
+    if(MIXED_ARRAYS && pointerOp==170 && indexBuffer){
       U bind[]={0x8893,0};
       checkedGL(104,(uint64_t)bind,0,0,0,0);
       struct {U mode,n,type;U *data;} draw={a,b,get(sp+12),indices};
@@ -940,7 +941,7 @@ arraysAndDraw:
     } args = {a, data};
     if (!boot.error)
       checkedGL(code, (uint64_t)&args, 0, 0, 0, 0);
-    if(ghost && code==152){
+    if(MIXED_ARRAYS && code==152){
       // Deleting a bound buffer resets that binding in OpenGL, including
       // references captured by pointers on the current vertex array.
       for(U j=0;j<a;j++){
