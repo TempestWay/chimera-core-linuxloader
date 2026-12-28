@@ -77,7 +77,25 @@ static int runtime(const char *name) {
     }
     result=110;
   }else if(shooter && IS("__ctype_get_mb_cur_max"))result=1;
-  else if(shooter && (IS("__ctype_b_loc")||IS("__ctype_tolower_loc")||IS("__ctype_toupper_loc"))){
+  // The guest uses the C locale and 32-bit wchar_t for its stream facets.
+  else if(shooter && (IS("btowc")||IS("wctob")))result=a<128?a:~0u;
+  else if(shooter && IS("towlower"))result=a>='A'&&a<='Z'?a+32:a;
+  else if(shooter && IS("towupper"))result=a>='a'&&a<='z'?a-32:a;
+  else if(shooter && IS("wcslen")){
+    while(!boot.error && get(a+4*result))result++;
+  }else if(shooter && IS("mbrtowc")){
+    if(b){
+      if(!n)result=~1u;
+      else{
+        U ch=*address(b);
+        if(ch>=128)result=~0u;
+        else{if(a)put(a,ch);result=ch!=0;}
+      }
+    }
+  }else if(shooter && IS("wcrtomb")){
+    result=(!a || b<128)?1:~0u;
+    if(a && result==1)*address(a)=b;
+  }else if(shooter && (IS("__ctype_b_loc")||IS("__ctype_tolower_loc")||IS("__ctype_toupper_loc"))){
     U kind=IS("__ctype_b_loc")?0:IS("__ctype_tolower_loc")?1:2;
     result=0xacda000+kind*2048;put(result,result+528);
     for(U i=0;i<256;i++){
@@ -401,9 +419,9 @@ static int runtime(const char *name) {
     if(neg)value=-value;result=(U)value;
     if(IS("__strtoll_internal"))r[2]=value>>32;
     if(!IS("atoi")&&b)put(b,p==start?a:p);
-  } else if(IS("strchr")||IS("strrchr")){
+  } else if(IS("strchr")||IS("index")||IS("strrchr")){
     for(U p=a;!boot.error;p++){
-      if(*address(p)==(B)b){result=p;if(IS("strchr"))break;}
+      if(*address(p)==(B)b){result=p;if(!IS("strrchr"))break;}
       if(!*address(p))break;
     }
   } else if (IS("strstr")) {
@@ -413,7 +431,7 @@ static int runtime(const char *name) {
       if(!*address(b+j)){result=a+i;break;}
       if(!*address(a+i))break;
     }
-  } else if (IS("strcpy") || IS("strlen") || IS("strcmp") || IS("strncmp")) {
+  } else if (IS("strcpy") || IS("strlen") || IS("strcmp") || IS("strcoll") || IS("strncmp")) {
     for (U i = 0; i < 1048576 && !boot.error; i++) {
       if (IS("strncmp") && i >= n)
         break;
