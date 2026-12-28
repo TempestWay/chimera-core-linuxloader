@@ -269,8 +269,9 @@ static int startGame(void) {
   if(shooter==VF5FS){
     put(0x8bb27c4,0x3ffffffc);put(0x8bb27c8,0xffffffE);
     // GCC i386 string stream VTT copy relocations used by inline destructors.
-    put(0x8bb24f8,44);put(0x8bb26f0,48);
+    put(0x8bb24f8,44);put(0x8bb26f0,48);put(0x8bb2808,144);
     for(U i=0;i<4;i++){
+      put(0x8bb2728+4*i,i<2?0x8bb2814:0x8bb2828);
       put(0x8bb2748+4*i,i<2?0x8bb2504:0x8bb2518);
       put(0x8bb27e0+4*i,i<2?0x8bb26fc:0x8bb2710);
     }

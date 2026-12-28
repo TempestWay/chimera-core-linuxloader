@@ -186,7 +186,7 @@ static int streamIO(const char *name,U *result){
     if(streams[i].self==self){s=streams+i;break;}
     if(!streams[i].self && !s)s=streams+i;
   }
-  if(shooter==VF5 && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
+  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
      (!s || s->self!=self)){*result=0;return 1;}
   if(!s||!self)return 0;
   if(open){
@@ -194,9 +194,10 @@ static int streamIO(const char *name,U *result){
     int ok=fileIO("fopen",&fd,0);boot.args[0]=saved;
     if(!ok || fd<100 || fd>=100+FILE_COUNT)return 1;
     File *f=handles+fd-100;U size=f->size,id=f->id;f->id=0;
-    if(size>1048576)return 0;
+    if(size>1048576 || (shooter==VF5FS && id>MAX_ENTRIES))return 0;
     U p=allocateBlock(size+1);
-    if(!p || !readEntry(id,0,address(p),size))return 0;
+    if(!p)return 0;
+    if(size && !readEntry(id,0,address(p),size)){releaseBlock(p);return 0;}
     *address(p+size)=0;
     *s=(InputStream){self,self+144,p,size,0};
     // The i386 ifstream vtable points back to its virtual basic_ios base.
