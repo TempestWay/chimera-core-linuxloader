@@ -109,7 +109,7 @@ if (out/"core.wbx").stat().st_size > 4<<20:
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax (1.0 Rev. A)"},
-    version="0.9.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1536,4,4,8,32],
+    version="0.9.1",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1536,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=1360,height=768,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),

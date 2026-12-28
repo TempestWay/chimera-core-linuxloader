@@ -9,13 +9,20 @@ Não ofereço suporte nem me responsabilizo pelo uso do código.
 
 - After Burner Climax (1.0 Rev. A) (2006-06-19) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
 - Ghost Squad Evolution (1.0 Rev A) (2007-02-14) [Sega Lindbergh Red] [TP]
+- Let's Go Jungle Special (1.0) (2007-01-17) [Sega Lindbergh Yellow] [TP]
+- Let's Go JUNGLE! Lost on the Island of Spice (1.0 Rev A) (2007-05-16) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
 - Rambo (1.0) (2008-07-25) (USA) [Sega Lindbergh Red EX] [TP]
 - The House of the Dead 4 (2.0 Rev A) (2005-10-21) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
+- The House of the Dead 4 Special (1.0) (2006-03-25) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
 - The House of the Dead EX (Loving Deads) (1.0) (2008-10-27) (Japan) [Sega Lindbergh Red] [TP]
 
-## Versões em teste
+## Let's Go Jungle e The House of the Dead 4 Special
 
-O boot normal de **Let's Go JUNGLE! Lost on the Island of Spice (1.0 Rev A)** e **The House of the Dead 4 Special (1.0)** ainda para no erro 15. **Let's Go Jungle Special (1.0)** também está em desenvolvimento. Essas três opções ainda precisam de validação antes de iniciar um TAS.
+Selecione a versão correspondente em **Games → LinuxLoader → System** e use o ZIP original. Escolha **Boot → Normal** para jogar ou **Boot → Test** para configurar o gabinete. Use 5 para ficha e 1 para Start. A mira usa o mouse e o disparo usa o botão esquerdo.
+
+Os dois Jungle passaram da inicialização dos assentos ou do carregamento do mapa, conforme a versão. No HOTD4 Special, o teste chegou à introdução do Stage 1. O core mantém as duas imagens do Jungle Special em memória e exibe a segunda quando a primeira está vazia.
+
+A campanha, a calibração da mira e a sincronização do Movie após LoadState ainda precisam de validação. Guarde o pacote do core usado para gravar cada Movie.
 
 ## The House of the Dead EX
 
