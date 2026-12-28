@@ -156,47 +156,17 @@ static void restoreColor(void){
   gpu(997,0,0,0,0,0);
   loadRects(drawable);
 }
-static U texUnit,ghostClients,ghostReady,ghostEnabled;
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(gunGame && !(shooter==VF5FS && (op==1267 || (boot.frames>=1999 && boot.frames<=2001))))return gpu(op,ptr,b,c,d,e);
+  if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
   if (op == 188 && pendingError) {
     U err = pendingError;
     pendingError = 0;
     return err;
-  }
-  if(shooter==VF5FS && boot.frames==2000 && activeFbo==5 && op==854){
-    U unit=glInt(0x84e0);
-    for(U i=0;i<4;i++){
-      U u=0x84c0+i;gpu(100,(uint64_t)&u,0,0,0,0);
-      U row[24]={0xf5000004,i,glInt(i==2?0x8068:0x8069)},target=i==2?0xde0:0xde1;
-      U keys[]={0x1000,0x1001,0x1003,0x2801,0x2800,0x813c,0x813d};
-      for(U j=0;j<7;j++){
-        struct {U target,level,key;U *out;} q={target,0,keys[j],row+3+j};
-        struct {U target,key;U *out;} f={target,keys[j],row+3+j};
-        if(j<3)gpu(440,(uint64_t)&q,0,0,0,0);
-        else gpu(444,(uint64_t)&f,0,0,0,0);
-      }
-      if(row[3] && row[4] && (uint64_t)row[3]*row[4]<=sizeof raw/16 &&
-         !glInt(0x88ed) && !glInt(0xd02) && !glInt(0xd03) && !glInt(0xd04)){
-        struct {U target,level,fmt,type;U *p;} read={target,0,0x1908,0x1406,raw};
-        gpu(201,(uint64_t)&read,0,0,0,0);
-        for(U j=0;j<3;j++)memcpy(row+10+j*4,raw+4*((row[4]/2)*row[3]+row[3]*(j+1)/4),16);
-      }
-      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-    }
-    gpu(100,(uint64_t)&unit,0,0,0,0);
-    U row[24]={0xf5000005,glInt(0xb44),glInt(0xb71),glInt(0xbe2),glInt(0xbc0),glInt(0xb90),glInt(0xc11),glInt(0xc01)};
-    struct {U key;U *dst;} q={0xba2,row+8};
-    gpu(190,(uint64_t)&q,0,0,0,0);
-    q.key=0xc23;q.dst=row+12;gpu(190,(uint64_t)&q,0,0,0,0);
-    struct {U target,index;U *p;} local={0x8620,1,row+16};
-    gpu(1251,(uint64_t)&local,0,0,0,0);
-    memcpy(boot.log[boot.logCount++%48],row,sizeof row);
   }
   uint64_t result = gpu(op, ptr, b, c, d, e);
   if (op == 854)
@@ -205,10 +175,6 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
     inside = 0;
   if (!inside && op != 188) {
     U err = gpu(188, 0, 0, 0, 0, 0);
-    if(shooter==VF5FS && err){
-      U row[]={0xf5000001,boot.frames,err,op,get(sp),get(sp+4),activeFbo,ghostClients,ghostReady};
-      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-    }
     if (err && !pendingError) {
       pendingError = err;
       boot.glErr = err;
@@ -224,7 +190,7 @@ static int glSpan(U ptr,U n){
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
 #define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS) && !testBoot))
-
+static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
 static void syncGhostArrays(void){
@@ -514,6 +480,14 @@ static int graphics(const char *name, U *result) {
     U stride=tex.v[5]==0x190a && tex.v[6]==0x1406?8:16;
     if(width>16384 || (p && !glSpan(p,width*stride)))return 0;
     tex.pixels=p?address(p):0;
+    if(shooter==VF5FS && p && stride==8 && tex.v[2]==0x881f){
+      static U rgba[16384*4];
+      for(U i=0;i<width;i++){
+        rgba[4*i]=rgba[4*i+1]=rgba[4*i+2]=get(p+8*i);
+        rgba[4*i+3]=get(p+8*i+4);
+      }
+      tex.v[2]=0x881a;tex.v[5]=0x1908;tex.pixels=(B*)rgba;
+    }
     checkedGL(537,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
   }
   if((shooter==VF5 || shooter==VF5FS) && same(name,"glCompressedTexSubImage2D")){
