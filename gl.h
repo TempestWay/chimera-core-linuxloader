@@ -169,10 +169,12 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
     pendingError = 0;
     return err;
   }
-  if(shooter==VF5FS && boot.frames==2000 && (activeFbo==5 || activeFbo==1) &&
-      (op==100 || op==113 || op==1243 || op==854 || op==168 || op==170 || op==267 || op==221 || op==129)){
+  if(shooter==VF5FS && boot.frames==2000 && activeFbo==5 &&
+      (op==100 || op==113 || op==1243 || op==854 || op==168 || op==170 || op==267 || op==221 || op==129 || op==899 || op==1096 || op==1141 || op==1052 || op==1097 || op==1053 || op==172 || op==165)){
     U *args=(U*)ptr;
-    U row[12]={0xf5000003,op,activeFbo,get(sp),args[0]};
+    U row[12]={0xf5000003,op,activeFbo,get(sp),op==899?0:args[0]};
+    if(op==1096 || op==1141 || op==1052 || op==1097 || op==1053)
+      memcpy(row+4,op==1097||op==1053?*(U**)ptr:args,op==1052||op==1053?8:12);
     if(op==113 || op==1243 || op==267 || op==221)row[5]=args[1];
     if(op==267 || op==221){row[6]=args[2];row[7]=args[3];}
     if(op==854 || op==168 || op==170){
@@ -183,10 +185,26 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
       }
       gpu(100,(uint64_t)&unit,0,0,0,0);
       row[10]=glInt(0xb71);row[11]=glInt(0xc11);
+      for(U j=0;j<2;j++){
+        U mat[16]={0};
+        struct {U key;U *dst;} q={0xba6+j,mat};
+        gpu(189,(uint64_t)&q,0,0,0,0);
+        memcpy(boot.missing[2+j],mat,64);
+      }
     }
     memcpy(boot.log[boot.logCount++%48],row,sizeof row);
   }
   uint64_t result = gpu(op, ptr, b, c, d, e);
+  if(shooter==VF5FS && op==1267 && ((U*)ptr)[0]==0x8804){
+    U len=((U*)ptr)[2];B *src=*(B**)(ptr+16);
+    U id=0;
+    struct {U target,key;U *out;} q={0x8804,0x8677,&id};
+    gpu(1253,(uint64_t)&q,0,0,0,0);
+    if(id==2334 || id==2385){
+      U v[2]={len,crc32(src,len)};
+      memcpy(boot.missing[id==2334?4:5],v,sizeof v);
+    }
+  }
   if (op == 854)
     inside = 1;
   if (op == 899)
