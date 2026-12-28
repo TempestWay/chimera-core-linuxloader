@@ -78,6 +78,36 @@ static U cabinetMatch(U pat,U input,U count,U out){
   if(count){put(out,0);put(out+4,pos);}
   return 0;
 }
+// VF5 uses i386 Itanium ABI RTTI for its Widget hierarchy. Walk public
+// subobjects and reject ambiguous targets. All offsets are guest offsets.
+typedef struct {U src,srcType,dstType,seen,found,budget;} VfCast;
+static int vfVisit(VfCast *c,U obj,U type,U depth){
+  if(!c->budget || depth>32 || !glSpan(type,8) || !glSpan(obj,4))return 0;
+  c->budget--;
+  if(type==c->srcType && obj==c->src)c->seen=1;
+  if(type==c->dstType){
+    if(c->found && obj!=c->found)return 0;
+    c->found=obj;
+  }
+  U kind=get(type);
+  if(kind==0x85f7998)return glSpan(type,12) && vfVisit(c,obj,get(type+8),depth+1);
+  if(kind!=0x85f79c8)return kind==0x85f7b78;
+  if(!glSpan(type,16))return 0;
+  U count=get(type+12);
+  if(count>64 || !glSpan(type,16+count*8))return 0;
+  for(U i=0;i<count;i++){
+    U base=type+16+8*i,flags=get(base+4);
+    if(!(flags&2))continue;
+    U off=(int)flags>>8;
+    if(flags&1){
+      U slot=get(obj)+off;
+      if(!glSpan(slot,4))return 0;
+      off=get(slot);
+    }
+    if(!vfVisit(c,obj+off,get(base),depth+1))return 0;
+  }
+  return 1;
+}
 static int runtime(const char *name) {
   static U completed[12],mainWait;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
@@ -86,7 +116,14 @@ static int runtime(const char *name) {
   if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
   if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(PAD_GAME && IS("XF86VidModeGetViewPort")){
+  if(shooter==VF5 && IS("__dynamic_cast")){
+    if(a && glSpan(a,4)){
+      U table=get(a);
+      if(!glSpan(table-8,8))return 0;
+      VfCast cast={a,b,n,0,0,128};
+      if(vfVisit(&cast,a+get(table-8),get(table-4),0) && cast.seen)result=cast.found;
+    }
+  }else if(PAD_GAME && IS("XF86VidModeGetViewPort")){
     put(n,0);put(boot.args[3],0);result=1;
   }else if(PAD_GAME && IS("XF86VidModeGetModeLine")){
     cabinetMode((CAB_SYS+0x60b0),(CAB_SYS+0x60b4));
