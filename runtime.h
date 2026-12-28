@@ -90,8 +90,8 @@ static int vfVisit(VfCast *c,U obj,U type,U depth){
     c->found=obj;
   }
   U kind=get(type);
-  if(kind==0x85f7998)return glSpan(type,12) && vfVisit(c,obj,get(type+8),depth+1);
-  if(kind!=0x85f79c8)return kind==0x85f7b78;
+  if(kind==(shooter==VF5FS?0x8bb27a0:0x85f7998))return glSpan(type,12) && vfVisit(c,obj,get(type+8),depth+1);
+  if(kind!=(shooter==VF5FS?0x8bb2540:0x85f79c8))return kind==(shooter==VF5FS?0x8bb26b0:0x85f7b78);
   if(!glSpan(type,16))return 0;
   U count=get(type+12);
   if(count>64 || !glSpan(type,16+count*8))return 0;
@@ -176,7 +176,7 @@ static int runtime(const char *name) {
         result=p-a;
       }
     }
-  }else if(shooter==VF5 && IS("__dynamic_cast")){
+  }else if((shooter==VF5 || shooter==VF5FS) && IS("__dynamic_cast")){
     if(a && glSpan(a,4)){
       U table=get(a);
       if(!glSpan(table-8,8))return 0;
