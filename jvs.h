@@ -83,6 +83,12 @@ static int jvs(U p) {
           for(U bit=0;bit<6;bit++)if(keys&(16u<<bit))buttons|=32u>>bit;
           more=(keys&1024)?128:0;
         }
+        if(shooter==OR2){
+          boot.controls[7][0]++;
+          boot.controls[7][1]=boot.frames;
+          if(keys&1){boot.controls[7][2]++;boot.controls[7][3]=boot.frames;}
+          boot.controls[7][4]=coins;boot.controls[7][5]=buttons;
+        }
         for(U player=0;player<players;player++)
           for(U z=0;z<bytes;z++)out[w++]=player?0:z==0?buttons:z==1?more:0;
         break;

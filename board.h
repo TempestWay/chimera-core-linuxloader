@@ -8,6 +8,12 @@ static U eepromBytes(void){return shooter>=VF5 && shooter<=VF5R?8192:4352;}
 static B nv[8192 + JUNGLE_SRAM_BYTES + 1], shared[524288],
     pci[256] = {[64] = 1, [65] = 4, [88] = 1, [89] = 5};
 static U pending, cursor, latch;
+// Jennifer interleaves the serial number and JVS transactions. Keep the
+// command IDs independent so reading one cannot consume the other.
+static U orRequests[3];
+static U orSlot(U cmd){
+  return (cmd&4095)==0x120?0:(cmd&4095)==0x210?1:2;
+}
 static int pathIs(U a, const char *path) {
   for (U i = 0;; i++) {
     if (*address(a + i) != (B)path[i])
@@ -64,6 +70,13 @@ static int device(U fd, U cmd, U p) {
     pending = get(p);
     boot.reqs++;
     boot.board = pending;
+    if(shooter==OR2){
+      U slot=orSlot(pending);
+      orRequests[slot]=pending;
+      boot.controls[6][slot]++;
+      boot.controls[6][slot+3]=boot.frames;
+      put(p,pending|0xf0000000);
+    }
     if ((pending & 4095) == 0x210)
       break;
     if ((pending & 4095) == 0x220)
@@ -77,6 +90,12 @@ static int device(U fd, U cmd, U p) {
   }
   case 0x201:
     boot.recvs++;
+    if(shooter==OR2){
+      U tag=get(p),slot=orSlot(tag);
+      boot.controls[7][6]=tag;
+      if(orRequests[slot] && (orRequests[slot]&4095)==(tag&4095))pending=orRequests[slot];
+      if(pending)orRequests[orSlot(pending)]=0;
+    }
     if (!pending)
       return 0;
     for (U i = 0; i < 8; i++)
@@ -87,7 +106,10 @@ static int device(U fd, U cmd, U p) {
       put(p + 8, reply);
       put(p + 12, replySize);
     }
-    pending = 0;
+    if(shooter==OR2){
+      put(p,pending|0xf0000000);
+      pending=orRequests[2]?orRequests[2]:orRequests[1]?orRequests[1]:orRequests[0];
+    }else pending=0;
     break;
   case 0x400:
     if (p > sizeof shared)
