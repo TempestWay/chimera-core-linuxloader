@@ -1,4 +1,18 @@
 #include "build/font.h"
+// GLUT bitmap text in JenTest, positioned by the guest's raster transform.
+static U newRaster=1,glyphCount,glyphColor;
+static int glyphX,glyphY;
+static struct {int x,y;U color,c;} glyphs[4096];
+static void drawGlyphs(void){
+  for(U g=0;g<glyphCount;g++){
+    for(int j=0;j<24;j++)for(int i=0;i<15;i++){
+      U x=glyphs[g].x+i,y=glyphs[g].y+j;
+      if(x<VIDEO_W && y<VIDEO_H && (font[glyphs[g].c][j]&(1<<i)))
+        pixels[y*VIDEO_W+x]=glyphs[g].color;
+    }
+  }
+  glyphCount=0;newRaster=1;
+}
 static void text(int x, int y, const char *s, U color) {
   while (*s && x <= 624) {
     U c = (B)*s++;

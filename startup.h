@@ -40,6 +40,7 @@ static U disp(void) { return (U)(int8_t)byte(); }
 #include "cpu.h"
 #include "sse2.h"
 #include "heap.h"
+static int prefix(const char *a,const char *b);
 #include "gl.h"
 #include "math32.h"
 #include "runtime.h"

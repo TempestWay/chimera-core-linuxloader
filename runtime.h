@@ -117,7 +117,23 @@ static int runtime(const char *name) {
     else if(IS("tcgetattr")){if(!glSpan(b,60))return 0;memset(address(b),0,60);}
   }else if(shooter==OR2 && IS("select") && (a==89||a==90))result=1;
   else if(shooter==OR2 && IS("glutBitmapWidth"))result=15;
-  else if(shooter==OR2 && IS("glutBitmapCharacter")){}
+  else if(shooter==OR2 && IS("glutBitmapCharacter")){
+    if(newRaster){
+      float v[16]={0};
+      struct {U key;float *dst;} arg={0xb07,v};
+      gpu(189,(uint64_t)&arg,0,0,0,0);
+      glyphX=(int)v[0];glyphY=(int)VIDEO_H-(int)v[1]-19;
+      arg.key=0xb04;gpu(189,(uint64_t)&arg,0,0,0,0);
+      glyphColor=0xff000000;
+      for(U i=0;i<3;i++)glyphColor|=(U)(v[i]*255+0.5f)<<(16-i*8);
+      newRaster=0;
+    }
+    if(b<128 && glyphCount<4096){
+      glyphs[glyphCount].x=glyphX;glyphs[glyphCount].y=glyphY;
+      glyphs[glyphCount].color=glyphColor;glyphs[glyphCount++].c=b;
+    }
+    glyphX+=15;
+  }
   else if(PAD_GAME && IS("regexec"))result=cabinetMatch(get(a),b,n,boot.args[3]);
   else if(PAD_GAME && IS("regcomp")){
     U len=length(b);
@@ -557,6 +573,40 @@ static int runtime(const char *name) {
     }else fp[top]=IS("sinhf")?(exponential(x)-exponential(-x))*0.5:
                   IS("coshf")?(exponential(x)+exponential(-x))*0.5:
                   1-2/(exponential(2*x)+1);
+  }else if(PAD_GAME && IS("mktime")){
+    U y=get(a+20)+1900,mo=get(a+16),day=get(a+12);
+    if(y<1970 || y>2106 || mo>=12 || !day || day>31)result=~0u;
+    else{
+      U days=0;
+      for(U i=1970;i<y;i++)days+=365+(!(i%4)&&(i%100||!(i%400)));
+      U months[]={31,28+(!(y%4)&&(y%100||!(y%400))),31,30,31,30,31,31,30,31,30,31};
+      for(U i=0;i<mo;i++)day+=months[i];
+      put(a+28,day-1);days+=day-1;put(a+24,(days+4)%7);put(a+32,0);
+      result=days*86400+get(a+8)*3600+get(a+4)*60+get(a);
+    }
+  }else if(PAD_GAME && IS("difftime")){
+    top=(top-1)&7;fp[top]=(double)(int)a-(double)(int)b;
+  }else if(PAD_GAME && IS("strftime")){
+    U tm=boot.args[3],i=0;
+    if(!b || !glSpan(a,b))return 0;
+    while(*address(n) && i<b){
+      U c=*address(n++);
+      if(c!='%'){*address(a+i++)=c;continue;}
+      c=*address(n++);
+      if(c=='%'){*address(a+i++)=c;continue;}
+      U width=c=='Y'?4:2,v;
+      if(c=='Y')v=get(tm+20)+1900;
+      else if(c=='m')v=get(tm+16)+1;
+      else if(c=='d')v=get(tm+12);
+      else if(c=='H')v=get(tm+8);
+      else if(c=='M')v=get(tm+4);
+      else if(c=='S')v=get(tm);
+      else return 0;
+      if(width>=b-i){i=b;break;}
+      i+=width;
+      for(U j=1;j<=width;j++){*address(a+i-j)='0'+v%10;v/=10;}
+    }
+    if(i<b){*address(a+i)=0;result=i;}
   }else if(IS("localtime")||IS("localtime_r")||IS("gmtime_r")){
     U tm=(ghost?0xaec5200:rambo||shooter?(CAB_SYS+0x5200):0xa7d5200);
     if(!IS("localtime"))tm=b;
@@ -1152,6 +1202,7 @@ static int runtime(const char *name) {
       for (U x = 0; x < VIDEO_W; x++)
         pixels[y * VIDEO_W + x] = raw[(VIDEO_H-1 - y) * SURFACE_W + origin + x] | 0xff000000;
     if(IS("glXSwapBuffers") || (shooter==OR2 && !boot.display))yielded=2;
+    if(shooter==OR2)drawGlyphs();
     boot.swaps++;
     if(ghost)ghostSwapped=1;
     boot.changed = 0;

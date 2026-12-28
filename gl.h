@@ -354,6 +354,7 @@ static int graphics(const char *name, U *result) {
     }
     sp=old;return ok&&!boot.error;
   }
+  if(shooter==OR2 && prefix(name,"glRasterPos"))newRaster=1;
   if(PAD_GAME || (shooter && shooter<=LGJSP)){
     if(PAD_GAME && same(name,"glProgramParameter4fvNV"))name="glProgramEnvParameter4fvARB";
     if(PAD_GAME && same(name,"glProgramParameter4fNV"))name="glProgramEnvParameter4fARB";
@@ -370,6 +371,8 @@ static int graphics(const char *name, U *result) {
       return 1;
     }
     static const struct {const char *alias,*base;} extensions[]={
+      {"glGenProgramsNV","glGenProgramsARB"},{"glDeleteProgramsNV","glDeleteProgramsARB"},
+      {"glGenOcclusionQueriesNV","glGenQueries"},{"glGetOcclusionQueryuivNV","glGetQueryObjectuiv"},
       {"glBlendColorEXT","glBlendColor"},{"glBlendEquationEXT","glBlendEquation"},
       {"glBlendEquationSeparateEXT","glBlendEquationSeparate"},{"glBlendFuncSeparateEXT","glBlendFuncSeparate"},
       {"glCompressedTexImage2DARB","glCompressedTexImage2D"},
@@ -550,11 +553,11 @@ static int graphics(const char *name, U *result) {
                  {"glProgramEnvParameter4fvARB", 1262, 2},
                  {"glProgramLocalParameter4fvARB", 1266, 2},
                  {"glGetTexLevelParameteriv", 440, 3},
-                 {"glProgramStringARB", 1267, 3}};
+                 {"glLoadProgramNV",1320,3},{"glProgramStringARB", 1267, 3}};
   for (U i = 0; i < sizeof vectors / sizeof vectors[0]; i++)
     if (same(name, vectors[i].name)) {
       U count = vectors[i].argc, p = get(sp + 4 + 4 * count),
-        span = vectors[i].op == 1267 ? get(sp + 12) : 64;
+        span = (vectors[i].op == 1267 || vectors[i].op==1320) ? get(sp + 12) : 64;
       if(vectors[i].op==285 || vectors[i].op==286){
         if(!b)return 1;
         if(b>16384)return 0;

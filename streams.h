@@ -4,6 +4,11 @@ static InputStream streams[16];
 static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
   if(same(name,"_ZNSt8ios_baseC2Ev")||prefix(name,"_ZNSt9basic_iosIcSt11char_traitsIcEE4init")){
+    if(shooter==VT3 && !testBoot){
+      // vt3_Lindbergh inlines the i386 ifstream constructor using its VTT.
+      put(0x84e7978,144);
+      put(0x84e7a34,0x84e7984);put(0x84e7a38,0x84e7998);
+    }
     put(a+20,0);return 1;
   }
   if(same(name,"_ZNSt8ios_baseD2Ev")||same(name,"_ZNSt6localeD1Ev")||

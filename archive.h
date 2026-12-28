@@ -143,17 +143,20 @@ static int readLarge(U id,const Entry *e,U offset,B *dst,U bytes){
       if(n>bytes)n=bytes;
       memcpy(dst,ring+pos,n);offset+=n;dst+=n;bytes-=n;continue;
     }
-    size_t count=e->packed-packedPos,room=sizeof ring;
+    U start=streamPos%sizeof ring;
+    size_t count=e->packed-packedPos,room=sizeof ring-start;
     if(count>sizeof compressedChunk)count=sizeof compressedChunk;
     if(!count || !readAt(fd,base+packedPos,compressedChunk,count))goto done;
     U flags=packedPos+count<e->packed?TINFL_FLAG_HAS_MORE_INPUT:0;
-    tinfl_status st=tinfl_decompress(&largeDecoder,compressedChunk,&count,ring,ring,&room,flags);
+    tinfl_status st=tinfl_decompress(&largeDecoder,compressedChunk,&count,ring,ring+start,&room,flags);
     if(room>e->size-streamPos || (!room && !count))goto done;
-    for(U i=0;i<room;i++)streamCrc=tableCRC[(streamCrc^ring[i])&255]^(streamCrc>>8);
+    for(U i=0;i<room;i++)streamCrc=tableCRC[(streamCrc^ring[start+i])&255]^(streamCrc>>8);
     streamPos+=room;packedPos+=count;
     if(st==TINFL_STATUS_DONE){
       if(streamPos!=e->size || packedPos!=e->packed || ~streamCrc!=e->crc)goto done;
-    }else if(st!=TINFL_STATUS_HAS_MORE_OUTPUT || room!=sizeof ring)goto done;
+    }else if(st==TINFL_STATUS_NEEDS_MORE_INPUT){
+      if(!flags)goto done;
+    }else if(st!=TINFL_STATUS_HAS_MORE_OUTPUT || room+start!=sizeof ring)goto done;
   }
   ok=1;
 done:
