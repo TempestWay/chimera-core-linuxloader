@@ -352,8 +352,11 @@ static void runFrame(void) {
   ports[0x538] = panelBits & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
   if (yielded) {
     if(yielded==1){
-      push(0xffffffc0);
-      boot.pc=boot.display;
+      if(PAD_GAME && !boot.display && boot.idle){
+        push(0xffffffb4);boot.pc=boot.idle;
+      }else{
+        push(0xffffffc0);boot.pc=boot.display;
+      }
     }
     yielded=0;
     tickWorkers();

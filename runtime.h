@@ -366,6 +366,16 @@ static int runtime(const char *name) {
   }else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base6unhookEv")){
     U next=get(a),prev=get(a+4);
     put(next+4,prev);put(prev,next);
+  }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEEC1ERKS2_")){
+    U len=strsize(b),src=get(b);
+    if(len>262144 || !glSpan(src,len*4+4))return 0;
+    U p=allocateBlock(len*4+16);if(!p)return 0;
+    put(p,len);put(p+4,len);put(p+8,0);
+    memcpy(address(p+12),address(src),len*4+4);put(a,p+12);result=a;
+  }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEE4_Rep10_M_destroyERKS1_")){
+    releaseBlock(a);
+  }else if(PAD_GAME && IS("_ZNSt6localeC1Ev")){
+    put(a,CAB_SYS+0x75a0);result=a;
   }else if(PAD_GAME && IS("_ZNSbIwSt11char_traitsIwESaIwEE9_M_mutateEjjj")){
     U src=get(a),len=strsize(a),insert=boot.args[3];
     if(b>len || n>len-b || insert>262144 || len>262144 || !glSpan(src,4*len+4))return 0;
@@ -1230,6 +1240,8 @@ static int runtime(const char *name) {
       return 1;
     }
   } else if (IS("pthread_cond_destroy") || IS("pthread_join")) {
+  } else if (PAD_GAME && IS("glutMainLoop") && !boot.display && boot.idle){
+    push(0xffffffb4);ip=boot.idle;return 1;
   } else if (IS("glutMainLoop") && boot.display) {
     if (visibility) {
       push(1);

@@ -435,8 +435,16 @@ static void step(void) {
       break;
     case 0x69:
     case 0x6b: {
-      U m = byte(), x = readop(m, m < 192 ? ea(m) : 0, 32);
-      r[(m >> 3) & 7] = x * (op == 0x69 ? imm() : disp());
+      U m = byte(), x = readop(m, m < 192 ? ea(m) : 0, size);
+      if(size==16){
+        int factor;
+        if(op==0x69){
+          U lo=byte();factor=(int16_t)(lo|(byte()<<8));
+        }else factor=(int8_t)byte();
+        int product=(int16_t)x*factor;
+        writeop(192+((m>>3)&7),0,16,(U)product);
+        cf=of=product!=(int16_t)product;
+      }else r[(m >> 3) & 7] = x * (op == 0x69 ? imm() : disp());
       break;
     }
     case 0xdd: {
