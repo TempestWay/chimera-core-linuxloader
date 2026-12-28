@@ -1005,6 +1005,27 @@ static int runtime(const char *name) {
     if(len)assign(a,data,len,1);
     if(size>b+n)assign(a,src+b+n,size-b-n,1);
     result=a;
+  } else if(shooter==VF5 && (IS("_ZNSsC1EjcRKSaIcE") || IS("_ZNSs12_S_constructEjcRKSaIcE") || IS("_ZNSs6resizeEjc"))){
+    int raw=IS("_ZNSs12_S_constructEjcRKSaIcE");
+    U size=raw?a:b,keep=IS("_ZNSs6resizeEjc")?strsize(a):0;
+    if(size>1048576)return 0;
+    if(keep>size)keep=size;
+    U p=allocateBlock(size+13);if(!p)return 0;
+    put(p,size);put(p+4,size);put(p+8,0);
+    if(keep)memcpy(address(p+12),address(get(a)),keep);
+    memset(address(p+12+keep),(raw?b:n)&255,size-keep);*address(p+12+size)=0;
+    if(!raw)put(a,p+12);
+    result=raw?p+12:a;
+  } else if(shooter==VF5 && IS("_ZNSs6insertEjRKSsjj")){
+    U len=strsize(a),src=get(a),other=strsize(n),from=get(n),pos=boot.args[3],count=boot.args[4];
+    if(b>len || pos>other || len>1048576 || other>1048576)return 0;
+    if(count>other-pos)count=other-pos;
+    if(count>1048576-len)return 0;
+    if(count){
+      assign(a,src,b,0);assign(a,from+pos,count,1);
+      if(b<len)assign(a,src+b,len-b,1);
+    }
+    result=a;
   } else if(PAD_GAME && IS("_ZNSs5clearEv")){
     assign(a,0,0,0);
   } else if(PAD_GAME && IS("_ZNSs7reserveEj")){
@@ -1059,11 +1080,11 @@ static int runtime(const char *name) {
         break;
     return 0;
   } else if (prefix(name, "_ZNKSs4find") || prefix(name, "_ZNKSs5rfind") ||
-             prefix(name, "_ZNKSs13find_first_of") ||
+             prefix(name, "_ZNKSs13find_first_of") || prefix(name,"_ZNKSs12find_last_of") ||
              prefix(name, "_ZNKSs17find_first_not_of") || prefix(name,"_ZNKSs16find_last_not_of")) {
     U len = strsize(a), p = get(a), num = boot.args[3];
     result = ~0u;
-    int rev = prefix(name, "_ZNKSs5rfind") || prefix(name,"_ZNKSs16"), single = IS("_ZNKSs4findEcj"),
+    int rev = prefix(name, "_ZNKSs5rfind") || prefix(name,"_ZNKSs16") || prefix(name,"_ZNKSs12"), single = IS("_ZNKSs4findEcj") || IS("_ZNKSs5rfindEcj"),
         set = prefix(name, "_ZNKSs1");
     if (len > 1048576 || (!single && num > 1048576))
       return 0;
