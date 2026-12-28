@@ -29,7 +29,7 @@ static int prefix(const char *a, const char *b) {
 #include "ghost.h"
 #include "ride.h"
 static void cabinetMode(U count,U list){
-  U mode=0xacd6000,w=shooter==LGJSP?2048:shooter==HOTD4SP?2560:VIDEO_W;
+  U mode=(CAB_SYS+0x6000),w=shooter==LGJSP?2048:shooter==HOTD4SP?2560:VIDEO_W;
   U total=w>1360?w+320:1792;
   put(count,1);put(list,mode+64);put(mode+64,mode);
   put(mode,shooter?(total*795*60+999)/1000:85500);put(mode+4,w|((w+64)<<16));put(mode+8,(w+176)|(total<<16));
@@ -46,7 +46,7 @@ static int runtime(const char *name) {
   if(shooter && (IS("glXQueryServerString")||IS("glXGetClientString"))){
     U key=IS("glXGetClientString")?b:n;
     const char *value=key==1?"NVIDIA Corporation":key==2?"1.3":"GLX_SGIX_fbconfig GLX_SGIX_pbuffer GLX_ARB_get_proc_address GLX_SGI_video_sync";
-    result=0xacdc000+128*(key&3);
+    result=(CAB_SYS+0xc000)+128*(key&3);
     for(U i=0;i<127;i++)if(!(*address(result+i)=value[i]))break;
   }else if(shooter && (IS("glXIsDirect")||IS("glXCopyContext")))result=1;
   else if(shooter && IS("glXSwapIntervalSGI"))result=0;
@@ -143,7 +143,7 @@ static int runtime(const char *name) {
     if(a && result==1)*address(a)=b;
   }else if(shooter && (IS("__ctype_b_loc")||IS("__ctype_tolower_loc")||IS("__ctype_toupper_loc"))){
     U kind=IS("__ctype_b_loc")?0:IS("__ctype_tolower_loc")?1:2;
-    result=0xacda000+kind*2048;put(result,result+528);
+    result=(CAB_SYS+0xa000)+kind*2048;put(result,result+528);
     for(U i=0;i<256;i++){
       U lower=i>='a'&&i<='z',upper=i>='A'&&i<='Z',digit=i>='0'&&i<='9',space=i==32||(i>=9&&i<=13);
       if(kind)put(result+528+4*i,kind==1&&upper?i+32:kind==2&&lower?i-32:i);
@@ -155,10 +155,12 @@ static int runtime(const char *name) {
       }
     }
   }else if(shooter && IS("strerror")){
-    result=0xacd7080;memcpy(address(result),"Guest I/O error",16);
+    result=(CAB_SYS+0x7080);memcpy(address(result),"Guest I/O error",16);
   }else if(shooter && IS("memchr")){
-    if(!glSpan(a,n))return 0;
-    for(U i=0;i<n;i++)if(*address(a+i)==(B)b){result=a+i;break;}
+    for(U i=0;i<n;i++){
+      if(!glSpan(a+i,4))return 0;
+      if(*address(a+i)==(B)b){result=a+i;break;}
+    }
   }else if((shooter==LGJ || shooter==LGJSP) && IS("cgCreateProgram")){
     // Both Jungle releases include ARB programs alongside the Cg sources.
     // Expose the matching ZIP entry as a guest-owned program string.
@@ -199,9 +201,9 @@ static int runtime(const char *name) {
     else for(;pos<255 && *address(a);pos++,a++)*address(result+pos)=*address(a);
     *address(result+pos)=0;
   }else if(shooter==HOTDEX && IS("_ZN17CriSmpSoundOutput6CreateEv")){
-    result=0xacd8000;put(result,result+32);
+    result=(CAB_SYS+0x8000);put(result,result+32);
     for(U j=0;j<8;j++)put(result+32+j*4,0xffffff60+j*4);
-  }else if(shooter==HOTDEX && IS("PSMALSA_Create"))result=0xacd8100;
+  }else if(shooter==HOTDEX && IS("PSMALSA_Create"))result=(CAB_SYS+0x8100);
   else if(shooter==HOTDEX && IS("PSMALSA_SetNotifyCallback")){psmCallback=b;psmContext=n;}
   else if(shooter==HOTDEX && IS("PSMALSA_ExecuteMain") && psmCallback && psmFrame!=boot.frames){
     psmFrame=boot.frames;
@@ -243,7 +245,7 @@ static int runtime(const char *name) {
     if(b<len || !glSpan(a,len))return 0;
     memcpy(address(a),dir,len);result=a;
   }else if(shooter && IS("setlocale")){
-    result=0xacd7000;put(result,67);
+    result=(CAB_SYS+0x7000);put(result,67);
   }else if(shooter && IS("strdup")){
     U size=0;while(size<65535 && *address(a+size))size++;
     result=allocateBlock(size+1);memcpy(address(result),address(a),size+1);
@@ -338,6 +340,25 @@ static int runtime(const char *name) {
     result = 1;
   } else if (IS("glutReshapeFunc"))
     reshape = a;
+  else if(PAD_GAME && (IS("glutMainLoopEvent") || IS("unsetenv") || IS("sync") ||
+          IS("openlog") || IS("closelog") || IS("syslog") || IS("perror") ||
+          IS("setrlimit") || IS("glutLeaveGameMode") || IS("glutGetModifiers") ||
+          IS("mtrace") || IS("muntrace") || IS("umask") || IS("chmod"))){}
+  else if(PAD_GAME && IS("getpagesize"))result=4096;
+  else if(PAD_GAME && IS("chdir"))result=pathIs(a,".") || pathIs(a,"/home/disk0")?0:~0u;
+  else if(PAD_GAME && IS("inet_aton")){
+    U addr=0,part=0,shift=0;
+    for(U i=0;i<16;i++){
+      B ch=*address(a+i);
+      if(ch>='0'&&ch<='9'){part=part*10+ch-'0';if(part>255)break;}
+      else if(ch=='.'||!ch){
+        addr|=part<<shift;part=0;
+        if(!ch){if(shift==24){put(b,addr);result=1;}break;}
+        if(shift==24)break;
+        shift+=8;
+      }else break;
+    }
+  }
   else if (IS("glutInit") || IS("glutInitDisplayMode") ||
            IS("glutInitWindowPosition") || IS("glutKeyboardFunc") ||
            IS("glutKeyboardUpFunc") || IS("glutSpecialFunc") ||
@@ -400,10 +421,10 @@ static int runtime(const char *name) {
             (pathIs(a,"TEA_DIR") || pathIs(a,"GLIBCPP_FORCE_NEW") || pathIs(a,"LD_LIBRARY_PATH"))){
     const char *env=pathIs(a,"TEA_DIR")?"/home/disk0":pathIs(a,"GLIBCPP_FORCE_NEW")?"1":
                     "/home/disk0/:/usr/local/ssound/final1.5/lib";
-    result=0xacd7500+(pathIs(a,"TEA_DIR")?0:pathIs(a,"GLIBCPP_FORCE_NEW")?64:128);
+    result=(CAB_SYS+0x7500)+(pathIs(a,"TEA_DIR")?0:pathIs(a,"GLIBCPP_FORCE_NEW")?64:128);
     U i=0;do{*address(result+i)=env[i];}while(env[i++]);
   } else if (gunGame && IS("getenv") && pathIs(a,"__GL_SYNC_TO_VBLANK")){
-    result=(ghost?0xaec3000:rambo||shooter?0xacd3000:0xa7d3000);
+    result=(ghost?0xaec3000:rambo||shooter?(CAB_SYS+0x3000):0xa7d3000);
     put(result,'1');
   } else if(ghost && IS("sigfillset")){
     if(!glSpan(a,128))return 0;
@@ -452,8 +473,9 @@ static int runtime(const char *name) {
     }else fp[top]=IS("sinhf")?(exponential(x)-exponential(-x))*0.5:
                   IS("coshf")?(exponential(x)+exponential(-x))*0.5:
                   1-2/(exponential(2*x)+1);
-  }else if(IS("localtime")){
-    U tm=(ghost?0xaec5200:rambo||shooter?0xacd5200:0xa7d5200);
+  }else if(IS("localtime")||IS("localtime_r")||IS("gmtime_r")){
+    U tm=(ghost?0xaec5200:rambo||shooter?(CAB_SYS+0x5200):0xa7d5200);
+    if(!IS("localtime"))tm=b;
     U t=get(a),days=t/86400,y=1970,mo=0;
     put(tm,t%60);put(tm+4,t/60%60);put(tm+8,t/3600%24);
     put(tm+24,(days+4)%7);
@@ -606,8 +628,8 @@ static int runtime(const char *name) {
   else if (IS("glXWaitVideoSyncSGI"))
     put(n, boot.swaps);
   else if(gunGame && (IS("XextCreateExtension")||IS("XextFindDisplay")||IS("XextAddDisplay"))){
-    result=IS("XextCreateExtension")?(ghost?0xaec3900:rambo||shooter?0xacd3900:0xa7d3900):(ghost?0xaec3940:rambo||shooter?0xacd3940:0xa7d3940);
-    put((ghost?0xaec3944:rambo||shooter?0xacd3944:0xa7d3944),(ghost?0xaec0000:rambo||shooter?0xacd0000:0xa7d0000));
+    result=IS("XextCreateExtension")?(ghost?0xaec3900:rambo||shooter?(CAB_SYS+0x3900):0xa7d3900):(ghost?0xaec3940:rambo||shooter?(CAB_SYS+0x3940):0xa7d3940);
+    put((ghost?0xaec3944:rambo||shooter?(CAB_SYS+0x3944):0xa7d3944),(ghost?0xaec0000:rambo||shooter?(CAB_SYS+0x0000):0xa7d0000));
   }else if(gunGame && (IS("XMissingExtension")||IS("XextRemoveDisplay"))){
     result=0;
   }
@@ -620,11 +642,11 @@ static int runtime(const char *name) {
       const char extra[]=" GL_ARB_depth_texture GL_ARB_shadow GL_ARB_texture_non_power_of_two"
         " GL_ARB_texture_float GL_ARB_half_float_pixel GL_EXT_packed_depth_stencil"
         " GL_EXT_texture_filter_anisotropic GL_NV_gpu_program_parameters";
-      result=0xacd4c00;
+      result=(CAB_SYS+0x4c00);
       U j=0;while(strings[3][j]){*address(result+j)=strings[3][j];j++;}
       memcpy(address(result+j),extra,sizeof extra);
     }else{
-      result=(ghost?0xaec4000:rambo||shooter?0xacd4000:0xa7d4000)+(a-0x1f00)*1024;
+      result=(ghost?0xaec4000:rambo||shooter?(CAB_SYS+0x4000):0xa7d4000)+(a-0x1f00)*1024;
       const char *src=strings[a-0x1f00];
       for(U i=0;;i++)if(!(*address(result+i)=src[i]))break;
     }
@@ -646,12 +668,12 @@ static int runtime(const char *name) {
     }
     result=q;r[2]=q>>32;
   }else if(gunGame && (IS("glXChooseVisual")||IS("glXGetVisualFromFBConfig"))){
-    result=(ghost?0xaec3400:rambo||shooter?0xacd3400:0xa7d3400);
-    put(result,(ghost?0xaec3500:rambo||shooter?0xacd3500:0xa7d3500));put(result+4,1);put(result+12,24);put(result+16,4);
+    result=(ghost?0xaec3400:rambo||shooter?(CAB_SYS+0x3400):0xa7d3400);
+    put(result,(ghost?0xaec3500:rambo||shooter?(CAB_SYS+0x3500):0xa7d3500));put(result+4,1);put(result+12,24);put(result+16,4);
   }else if(gunGame && IS("XOpenDisplay")){
-    result=(ghost?0xaec0000:rambo||shooter?0xacd0000:0xa7d0000);
-    put(result+132,0);put(result+136,1);put(result+140,(ghost?0xaec3800:rambo||shooter?0xacd3800:0xa7d3800));
-    put((ghost?0xaec3808:rambo||shooter?0xacd3808:0xa7d3808),1);put((ghost?0xaec380c:rambo||shooter?0xacd380c:0xa7d380c),VIDEO_W);put((ghost?0xaec3810:rambo||shooter?0xacd3810:0xa7d3810),VIDEO_H);
+    result=(ghost?0xaec0000:rambo||shooter?(CAB_SYS+0x0000):0xa7d0000);
+    put(result+132,0);put(result+136,1);put(result+140,(ghost?0xaec3800:rambo||shooter?(CAB_SYS+0x3800):0xa7d3800));
+    put((ghost?0xaec3808:rambo||shooter?(CAB_SYS+0x3808):0xa7d3808),1);put((ghost?0xaec380c:rambo||shooter?(CAB_SYS+0x380c):0xa7d380c),VIDEO_W);put((ghost?0xaec3810:rambo||shooter?(CAB_SYS+0x3810):0xa7d3810),VIDEO_H);
   }else if(gunGame && IS("XCreateWindow")){
     boot.width=boot.args[4];boot.height=get(sp+24);
     if(!screen && !makeScreen())return 0;
@@ -682,10 +704,10 @@ static int runtime(const char *name) {
     result=1;
   }else if(IS("glXQueryExtensionsString")){
     const char ext[]="GLX_SGIX_fbconfig GLX_SGIX_pbuffer GLX_ARB_get_proc_address GLX_SGI_video_sync";
-    result=(ghost?0xaec3100:rambo||shooter?0xacd3100:0xa7d3100);memcpy(address(result),ext,sizeof ext);
+    result=(ghost?0xaec3100:rambo||shooter?(CAB_SYS+0x3100):0xa7d3100);memcpy(address(result),ext,sizeof ext);
   }
   else if (IS("XOpenDisplay") || IS("glXGetCurrentDisplay"))
-    result = (gunGame?(ghost?0xaec0000:rambo||shooter?0xacd0000:0xa7d0000):0xa0d0000);
+    result = (gunGame?(ghost?0xaec0000:rambo||shooter?(CAB_SYS+0x0000):0xa7d0000):0xa0d0000);
   else if (IS("glXGetCurrentContext") || IS("glXGetCurrentDrawable"))
     result = drawable;
   else if (
@@ -703,7 +725,7 @@ static int runtime(const char *name) {
               pathIs(a, "/dev/tts/0") || pathIs(a, "/dev/tts/1")))
     result = ~0u;
   else if (IS("__errno_location")) {
-    result = (gunGame?(ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800):0xa0d0800);
+    result = (gunGame?(ghost?0xaec0800:rambo||shooter?(CAB_SYS+0x0800):0xa7d0800):0xa0d0800);
     put(result, 2);
   } else if (IS("open") && pathIs(a, "/dev/lbb"))
     result = LBB;
@@ -742,8 +764,8 @@ static int runtime(const char *name) {
     result = n;
   } else if (IS("glXChooseFBConfig")) {
     put(boot.args[3], 1);
-    put((gunGame?(ghost?0xaec0100:rambo||shooter?0xacd0100:0xa7d0100):0xa0d0100), 1);
-    result = (gunGame?(ghost?0xaec0100:rambo||shooter?0xacd0100:0xa7d0100):0xa0d0100);
+    put((gunGame?(ghost?0xaec0100:rambo||shooter?(CAB_SYS+0x0100):0xa7d0100):0xa0d0100), 1);
+    result = (gunGame?(ghost?0xaec0100:rambo||shooter?(CAB_SYS+0x0100):0xa7d0100):0xa0d0100);
   } else if (IS("glXCreatePbuffer")) {
     U width=1024,height=1024;
     for(U i=0;n && i<32;i++){
@@ -791,8 +813,8 @@ static int runtime(const char *name) {
     result = a;
   } else if (IS("_ZNSs6appendEjc") && b <= 4096) {
     for (U i = 0; i < b; i++)
-      *address((gunGame?(ghost?0xaec2000:rambo||shooter?0xacd2000:0xa7d2000):0xa0d2000) + i) = n;
-    assign(a, (gunGame?(ghost?0xaec2000:rambo||shooter?0xacd2000:0xa7d2000):0xa0d2000), b, 1);
+      *address((gunGame?(ghost?0xaec2000:rambo||shooter?(CAB_SYS+0x2000):0xa7d2000):0xa0d2000) + i) = n;
+    assign(a, (gunGame?(ghost?0xaec2000:rambo||shooter?(CAB_SYS+0x2000):0xa7d2000):0xa0d2000), b, 1);
     result = a;
   } else if (IS("_ZNSs6appendERKSs")) {
     assign(a, get(b), strsize(b), 1);
@@ -810,11 +832,11 @@ static int runtime(const char *name) {
   } else if(gunGame && IS("__xstat")){
     if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
       memcpy(boot.missing[boot.missed++],boot.path,95);
-    put((ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800),2);result=~0u;
+    put((ghost?0xaec0800:rambo||shooter?(CAB_SYS+0x0800):0xa7d0800),2);result=~0u;
   } else if(gunGame && (IS("fopen") || IS("open") || IS("fopen64"))){
     if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
       memcpy(boot.missing[boot.missed++],boot.path,95);
-    put((ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800),2);
+    put((ghost?0xaec0800:rambo||shooter?(CAB_SYS+0x0800):0xa7d0800),2);
     result=IS("open")?~0u:0;
   } else if (IS("fopen") || IS("open") ||
              IS("_ZNSt13basic_filebufIcSt11char_traitsIcEE4openEPKcSt13_Ios_"
@@ -1045,7 +1067,7 @@ static int runtime(const char *name) {
     for (U y = 0; y < VIDEO_H; y++)
       for (U x = 0; x < VIDEO_W; x++)
         pixels[y * VIDEO_W + x] = raw[(VIDEO_H-1 - y) * SURFACE_W + origin + x] | 0xff000000;
-    if(IS("glXSwapBuffers"))yielded=2;
+    if(IS("glXSwapBuffers") || (shooter==OR2 && !boot.display))yielded=2;
     boot.swaps++;
     if(ghost)ghostSwapped=1;
     boot.changed = 0;
@@ -1123,11 +1145,11 @@ static int runtime(const char *name) {
   else if (a >= 200 && a < 256 &&
            (IS("recvfrom") || IS("recv") || IS("connect"))) {
     result = ~0u;
-    put((gunGame?(ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800):0xa0d0800), 11);
+    put((gunGame?(ghost?0xaec0800:rambo||shooter?(CAB_SYS+0x0800):0xa7d0800):0xa0d0800), 11);
   } else if (IS("select") && a >= 200 && a < 257)
     result = 0;
   else if (IS("inet_ntoa")) {
-    result = (gunGame?(ghost?0xaec1000:rambo||shooter?0xacd1000:0xa7d1000):0xa0d1000);
+    result = (gunGame?(ghost?0xaec1000:rambo||shooter?(CAB_SYS+0x1000):0xa7d1000):0xa0d1000);
     U p = result;
     for (U i = 0; i < 4; i++) {
       U part = (a >> (8 * i)) & 255;
@@ -1144,7 +1166,7 @@ static int runtime(const char *name) {
     result = 0;
   else if ((IS("read") || IS("write") || IS("close") || IS("tcflush")) &&
            a == ~0u) {
-    put((gunGame?(ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800):0xa0d0800), 9);
+    put((gunGame?(ghost?0xaec0800:rambo||shooter?(CAB_SYS+0x0800):0xa7d0800):0xa0d0800), 9);
     result = ~0u;
   } else if (IS("qsort"))
     return sortStart(a, b, n, boot.args[3]);
@@ -1165,7 +1187,7 @@ static int runtime(const char *name) {
                       : a == 0x501 ? "invalid value"
                       : a == 0x502 ? "invalid operation"
                                    : "OpenGL error";
-    result = (gunGame?(ghost?0xaec1200:rambo||shooter?0xacd1200:0xa7d1200):0xa0d1200);
+    result = (gunGame?(ghost?0xaec1200:rambo||shooter?(CAB_SYS+0x1200):0xa7d1200):0xa0d1200);
     for (U i = 0;; i++)
       if (!(*address(result + i) = msg[i]))
         break;

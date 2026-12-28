@@ -21,6 +21,7 @@ static B image[896 << 20], stack[1048576];
 enum { GS_STACK_BASE=0x0b000000, GS_STACK_SIZE=2<<20, GS_WORKERS=11 };
 static KEEP U gunGame, rambo, ghost, testBoot;
 enum { LGJ=1,LGJSP,HOTD4SP,HOTDEX,OR2,VF5,VF5FS,VF5R,VT3 };
+#define CAB_SYS (shooter==VF5?0xb4d0000u:0xacd0000u)
 #define PAD_GAME (shooter>=OR2)
 static KEEP U shooter;
 typedef struct { const char *path; U size,crc,profile; } GameElf;
@@ -263,6 +264,7 @@ static int startGame(void) {
   if (!mapElf())
     return 0;
   if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo||shooter?0x0ad00000:0x0a800000;
+  if(shooter==VF5)heap=0xb500000;
   sp = STACK + sizeof stack - 64;
   put(sp, testBoot ? 2 : 1);
   if(testBoot){
@@ -273,12 +275,12 @@ static int startGame(void) {
   if(PAD_GAME){
     const char *exe=selectedElf()->path;
     for(const char *q=exe;*q;q++)if(*q=='/')exe=q+1;
-    U dst=0xacd7400;
+    U dst=(CAB_SYS+0x7400);
     put(sp+4,dst);
     while(*exe)*address(dst++)=*exe++;
     *address(dst)=0;
     if(shooter>=VF5 && shooter<=VF5R){
-      put(sp,testBoot?3:2);put(sp+8,0xacd7440);put(0xacd7440,0x73662d);
+      put(sp,testBoot?3:2);put(sp+8,(CAB_SYS+0x7440));put((CAB_SYS+0x7440),0x73662d);
       if(testBoot)put(sp+12,sp+52);
     }
   }else if(shooter){
@@ -288,7 +290,7 @@ static int startGame(void) {
     }else{
       // xinit launches HOTD4 Special by absolute path. The Jungle rc
       // scripts launch ./lgj_final or ./lgjsp_app from /home/disk0.
-      U dst=0xacd7400,i=0;
+      U dst=(CAB_SYS+0x7400),i=0;
       const char *dir=shooter==HOTD4SP?"/home/disk0/elf/":"./";
       put(sp+4,dst);
       while(dir[i]){*address(dst+i)=dir[i];i++;}

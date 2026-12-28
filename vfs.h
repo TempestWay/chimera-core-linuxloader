@@ -42,7 +42,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       p+=j;j=0;
       while(p[j] && p[j]!='/')j++;
       if(p[j])continue;
-      U d=0xacd7000+k*288;
+      U d=(CAB_SYS+0x7000)+k*288;
       put(d,idx+1);put(d+4,idx+1);put(d+8,((j+15)&~3u)|(8<<16));
       memcpy(address(d+11),p,j+1);*result=d;break;
     }
