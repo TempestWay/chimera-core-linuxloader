@@ -181,6 +181,7 @@ static int packedOp(U code){
   }
   return 1;
 }
+static double roundX87(double x,U control);
 static U mxcsr=0x1f80;
 static U rotateRight(U x,U width,U n){
   U shift=n%width;
@@ -226,6 +227,21 @@ static void extended(void) {
     return;
   }
   U m = byte(), a = m < 192 ? ea(m) : 0, k = (m >> 3) & 7;
+  if(code==0x2a){
+    U j=m&7;
+    scalar[k]=bits((float)(int32_t)(m<192?get(a):mmx[j].d[0]));
+    lanes[k][0]=bits((float)(int32_t)(m<192?get(a+4):mmx[j].d[1]));
+    return;
+  }
+  if(code==0x2c || code==0x2d){
+    U j=m&7;
+    for(U i=0;i<2;i++){
+      double x=fl(m<192?get(a+4*i):i?lanes[j][0]:scalar[j]);
+      x=roundX87(x,code==0x2c?0xc00:mxcsr>>3);
+      mmx[k].d[i]=x>=-0x1p31 && x<0x1p31?(U)(int32_t)x:0x80000000u;
+    }
+    return;
+  }
   if(code==0xbc || code==0xbd){
     U value=m>=192?r[m&7]:get(a);
     zf=!value;
