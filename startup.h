@@ -206,6 +206,19 @@ static int jungleLineSearch(void){
 }
 static void step(void) {
   ip = boot.pc;
+  if((ip==0x8074b7c && shooter==LGJ) || (ip==0x8075012 && shooter==LGJSP)){
+    U fmt=get(sp+4),i=0;
+    if(glSpan(fmt,108)){
+      while(i<boot.messages && boot.console[i].fmt!=fmt)i++;
+      if(i<256){
+        if(i==boot.messages)boot.messages++;
+        boot.console[i].frame=boot.frames;
+        boot.console[i].fmt=fmt;
+        for(U j=0;j<3;j++)boot.console[i].args[j]=get(sp+8+j*4);
+        for(U j=0;j<107;j++)if(!(boot.console[i].message[j]=*address(fmt+j)))break;
+      }
+    }
+  }
   if(((ip==0x82cc52c && shooter==LGJ) || (ip==0x82eeb34 && shooter==LGJSP)) &&
      jungleLineSearch())return;
   if(ip>=PROC_BASE){
