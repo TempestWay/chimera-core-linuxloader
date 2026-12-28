@@ -355,6 +355,18 @@ static int graphics(const char *name, U *result) {
     sp=old;return ok&&!boot.error;
   }
   if(shooter && shooter<=LGJSP){
+    if(same(name,"glProgramParameters4fvNV")){
+      U count=get(sp+12),data=get(sp+16);
+      if(!count)return 1;
+      if((a!=0x8620 && a!=0x8804) || b>=1024 || count>1024-b || !glSpan(data,count*16))return 0;
+      // Emit one ARB environment vector per NV register.
+      for(U i=0;i<count;i++){
+        struct {U target,index;B *value;} args={a,b+i,address(data+16*i)};
+        checkedGL(1262,(uint64_t)&args,0,0,0,0);
+        glCalls++;
+      }
+      return 1;
+    }
     static const struct {const char *alias,*base;} extensions[]={
       {"glBlendColorEXT","glBlendColor"},{"glBlendEquationEXT","glBlendEquation"},
       {"glBlendEquationSeparateEXT","glBlendEquationSeparate"},{"glBlendFuncSeparateEXT","glBlendFuncSeparate"},
