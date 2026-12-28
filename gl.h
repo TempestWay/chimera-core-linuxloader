@@ -170,10 +170,20 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
     return err;
   }
   if(shooter==VF5FS && boot.frames==2000 && (activeFbo==5 || activeFbo==1) &&
-     (op==1265 || op==1266 || op==1261 || op==1262 || op==1243)){
+      (op==100 || op==113 || op==1243 || op==854 || op==168 || op==170 || op==267 || op==221 || op==129)){
     U *args=(U*)ptr;
-    U row[10]={0xf5000003,op,activeFbo,get(sp),args[0],args[1]};
-    if(op!=1243)memcpy(row+6,op==1266 || op==1262?*(U**)(args+2):args+2,16);
+    U row[12]={0xf5000003,op,activeFbo,get(sp),args[0]};
+    if(op==113 || op==1243 || op==267 || op==221)row[5]=args[1];
+    if(op==267 || op==221){row[6]=args[2];row[7]=args[3];}
+    if(op==854 || op==168 || op==170){
+      U unit=glInt(0x84e0);
+      for(U i=0;i<5;i++){
+        U u=0x84c0+i;gpu(100,(uint64_t)&u,0,0,0,0);
+        row[i+5]=glInt(i==2?0x8068:0x8069);
+      }
+      gpu(100,(uint64_t)&unit,0,0,0,0);
+      row[10]=glInt(0xb71);row[11]=glInt(0xc11);
+    }
     memcpy(boot.log[boot.logCount++%48],row,sizeof row);
   }
   uint64_t result = gpu(op, ptr, b, c, d, e);
@@ -492,6 +502,10 @@ static int graphics(const char *name, U *result) {
     U stride=tex.v[5]==0x190a && tex.v[6]==0x1406?8:16;
     if(width>16384 || (p && !glSpan(p,width*stride)))return 0;
     tex.pixels=p?address(p):0;
+    if(shooter==VF5FS && p && width==512 && stride==8){
+      U *out=(U*)boot.missing[0];
+      for(U i=0;i<16;i++)memcpy(out+2*i,tex.pixels+i*256,8);
+    }
     checkedGL(537,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
   }
   if((shooter==VF5 || shooter==VF5FS) && same(name,"glCompressedTexSubImage2D")){
@@ -996,14 +1010,6 @@ arraysAndDraw:
   // guest framebuffer zero must never detach Chimera's color/depth storage.
   if((shooter==LGJ || shooter==LGJSP) && activeFbo==defaultTarget() &&
      (code==177 || code==178))return 1;
-  if(shooter==VF5FS && boot.frames>=1998 && boot.frames<=2002 && code==109){
-    U source[]={3,5,7,18,26};
-    if(activeFbo==source[boot.frames-1998] && !glInt(0x88ed) && !glInt(0xd02) && !glInt(0xd03) && !glInt(0xd04)){
-      struct {U x,y,w,h,format,type;U *p;} read={0,0,1280,768,0x80e1,0x1401,raw};
-      memset(raw,0,sizeof raw);
-      gpu(217,(uint64_t)&read,0,0,0,0);
-    }
-  }
   if (code == 109) {
     activeFbo = b ? b : defaultTarget();
     ((U *)block)[1] = activeFbo;
