@@ -30,6 +30,17 @@ static int streamIO(const char *name,U *result){
   if(prefix(name,"_ZNKSt9basic_iosIcSt11char_traitsIcEE5widen")){
     *result=b&255;return 1;
   }
+  // VF5 uses the older GLIBCPP layout: a string at stringbuf+80.
+  if(shooter==VF5 && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
+    put(a+44,b);
+    U p=get(a+80),end=p+strsize(a+80);
+    put(a+16,p);put(a+20,p);put(a+24,end);
+    put(a+28,p);put(a+32,p);put(a+36,end);
+    return 1;
+  }
+  if(shooter==VF5 && same(name,"_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")){
+    assign(a,get(b+80),strsize(b+80),0);*result=a;return 1;
+  }
   // i386 basic_iostream has an ostream subobject at +8 and stringbuf at +12.
   if(rambo && prefix(name,"_ZNSt18basic_stringstream")){
     if(prefix(name,"_ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1")){
@@ -46,11 +57,12 @@ static int streamIO(const char *name,U *result){
     return 1;
   }
   if(prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
-    U obj=a+40;
+    U obj=a+(shooter==VF5?84:40);
+    if(shooter==VF5 && get(a)!=0x85f7bac)return 0;
     if(prefix(name,"_ZSt4endl")){
-      *address(0xacd6000)=10;assign(obj,0xacd6000,1,1);
+      *address((CAB_SYS+0x6000))=10;assign(obj,(CAB_SYS+0x6000),1,1);
     }else if(prefix(name,"_ZNSolsE")){
-      U buf=0xacd6000,p=buf+16,v=b;
+      U buf=(CAB_SYS+0x6000),p=buf+16,v=b;
       int neg=name[8]!='m' && (int)v<0;
       if(neg)v=0-v;
       do{*address(--p)=48+v%10;v/=10;}while(v);
@@ -59,6 +71,9 @@ static int streamIO(const char *name,U *result){
     }else if(prefix(name,"_ZStlsIc"))assign(obj,get(b),strsize(b),1);
     else assign(obj,b,length(b),1);
     U p=get(obj),end=p+strsize(obj);
+    if(shooter==VF5){
+      put(a+32,p);put(a+36,end);put(a+40,end);*result=a;return 1;
+    }
     put(a+8,p);put(a+12,p);put(a+16,end);
     put(a+20,p);put(a+24,end);put(a+28,end);
     *result=a;return 1;
@@ -165,6 +180,10 @@ static int streamIO(const char *name,U *result){
     if(*address(p)=='.'){p++;while((U)(*address(p)-48)<10){step*=0.1;v+=step*(*address(p++)-48);}}
     if(start==p)put(s->ios+20,4);
     else if(name[9]=='b')*address(b)=v!=0;
+    else if(shooter==VF5 && name[9]=='d')write64(b,neg?-v:v);
+    else if(shooter==VF5 && (name[9]=='s'||name[9]=='t')){
+      U val=neg?0u-(U)v:(U)v;*address(b)=val;*address(b+1)=val>>8;
+    }
     else put(b,name[9]=='f'?bits(neg?-v:v):(neg?0u-(U)v:(U)v));
     s->pos=p-s->data;return 1;
   }

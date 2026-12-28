@@ -1431,6 +1431,7 @@ static int runtime(const char *name) {
     return 0;
   r[0] = result;
   ip = pop();
+  if(shooter==VF5 && IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv"))sp+=4;
   if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv")))sp+=4;
   return 1;
 }
