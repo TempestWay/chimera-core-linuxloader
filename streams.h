@@ -60,7 +60,7 @@ static int streamIO(const char *name,U *result){
   if(!s||!self)return 0;
   if(open){
     U saved=boot.args[0],fd=0;boot.args[0]=b;
-    int ok=fileIO("fopen",&fd);boot.args[0]=saved;
+    int ok=fileIO("fopen",&fd,0);boot.args[0]=saved;
     if(!ok || fd<100 || fd>=100+FILE_COUNT)return 1;
     File *f=handles+fd-100;U size=f->size,id=f->id;f->id=0;
     if(size>1048576)return 0;

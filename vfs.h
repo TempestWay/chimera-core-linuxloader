@@ -5,7 +5,7 @@ static File handles[FILE_COUNT];
 static int glSpan(U ptr,U n);
 // Cabinet flags are ephemeral guest files. Never invoke a host shell.
 static U rideInitialized,mediaLogo;
-static int fileIO(const char *name, U *result) {
+static int fileIO(const char *name, U *result, U guestSp) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2],
     handle = (same(name, "fread") || same(name,"fwrite")) ? boot.args[3] : a;
   // Cabinet diagnostics are virtual files. No shell or host device access.
@@ -172,6 +172,29 @@ static int fileIO(const char *name, U *result) {
     U i=0;
     while(i<count && *address(a+i++)!=10){}
     *address(a+i)=0;f->pos+=i;*result=a;
+  }
+  else if((shooter==LGJ || shooter==LGJSP) && same(name,"fscanf") && pathIs(b,"%s %s %s %s")){
+    // shaderList.txt uses four 1024-byte strings, separated by whitespace.
+    B line[4096];
+    U used=0,bytes=pos<f->size?f->size-pos:0;
+    if(bytes>sizeof line)bytes=sizeof line;
+    if(bytes && !readEntry(f->id,pos,line,bytes))return 0;
+    for(U i=0;i<4;i++){
+      while(used<bytes && (line[used]==32 || (line[used]>=9 && line[used]<=13)))used++;
+      if(used==bytes){
+        if(pos+used<f->size)return 0;
+        if(!i)*result=~0u;
+        break;
+      }
+      U start=used,dst=get(guestSp+12+i*4);
+      while(used<bytes && line[used]!=32 && (line[used]<9 || line[used]>13))used++;
+      U len=used-start;
+      if((used==bytes && pos+used<f->size) || len>=1024 || !glSpan(dst,len+1))return 0;
+      memcpy(address(dst),line+start,len);
+      *address(dst+len)=0;
+      *result=i+1;
+    }
+    f->pos+=used;
   }
   else if (same(name, "ftell"))
     *result = pos;

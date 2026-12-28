@@ -724,7 +724,7 @@ static int runtime(const char *name) {
     assign(a, get(b) + n, take > len - n ? len - n : take,
            IS("_ZNSs6appendERKSsjj"));
     result = a;
-  } else if (fileIO(name, &result)) {
+  } else if (fileIO(name, &result, sp)) {
     if(IS("lseek64"))r[2]=result==~0u?~0u:0;
   } else if(gunGame && IS("__xstat")){
     if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
