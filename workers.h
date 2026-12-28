@@ -35,7 +35,10 @@ static void switchTo(U next) {
 static int launch(U out, U fn, U param) {
   if (created >= 11 || current)
     return 0;
-  U id = ++created, s = STACK + id * 65536 - 20;
+  // SBXX uses more than 1 MiB on the main stack during initialization.
+  // Keep the original top and all other titles' worker addresses stable.
+  U id = ++created, s = 0xbfe00000u + id * 65536 - 20;
+  if(shooter==VF5FS)s=STACK+id*(512u<<10)-20;
   if(ghost)s=GS_STACK_BASE+id*GS_STACK_SIZE-20;
   put(out, id + 1);
   put(s, 0xffffffd0);

@@ -12,10 +12,10 @@ void *memset(void *p, int c, size_t n) {
     *q++ = c;
   return p;
 }
-enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbfe00000 };
+enum { BASE = 0x8048000, SIZE = 20719093, STACK = 0xbf600000 };
 #define KEEP __attribute__((section(".bss.replay")))
 static KEEP B file[SIZE + 1];
-static B image[896 << 20], stack[1048576];
+static B image[896 << 20], stack[9 << 20];
 // GSE builds large mesh index lists on its loading thread. Reserve
 // independent downward-growing stacks below the GSE heap.
 enum { GS_STACK_BASE=0x0b000000, GS_STACK_SIZE=2<<20, GS_WORKERS=11 };
