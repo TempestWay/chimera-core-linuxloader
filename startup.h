@@ -746,8 +746,10 @@ static void step(void) {
         }
         if (code == 0x5a)
           dx.d = fl(v);
-        else if (code == 0x10)
+        else if (code == 0x10){
           dx = dy;
+          if(shooter==VF5FS && m<192)lanes[k][1]=lanes[k][2]=0;
+        }
         else if (code == 0x11) {
           if (m < 192) {
             put(a, dx.u[0]);
@@ -784,6 +786,8 @@ static void step(void) {
       float x = fl(scalar[k]), y = fl(v);
       switch (code) {
       case 0x10:
+        // A memory MOVSS clears the upper 96 bits, a register MOVSS preserves them.
+        if(shooter==VF5FS && m<192)lanes[k][0]=lanes[k][1]=lanes[k][2]=0;
         scalar[k] = v;
         break;
       case 0x11:
