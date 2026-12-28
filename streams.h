@@ -209,6 +209,7 @@ static int streamIO(const char *name,U *result){
     int fromString=prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1ERKSs");
     U p=fromString?get(b):0x8bb24f4,size=fromString?strsize(b):0;
     if(size>(8u<<20) || !glSpan(p,size+1))return 0;
+    if(p!=0x8bb24f4)put(p-4,get(p-4)+1);
     *s=(InputStream){self,self+48,p,size,0};
     put(self,0x8bb26fc);put(self+4,0);put(self+8,0x8bb2618);
     put(self+12,p);put(self+16,p);put(self+20,p+size);

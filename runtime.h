@@ -542,6 +542,27 @@ static int runtime(const char *name) {
   }else if((rambo||ghost||shooter) && IS("_ZNSs9_M_mutateEjjj")){
     U src=get(a),len=strsize(a),insert=boot.args[3];
     if(b>len || n>len-b || insert>1048576 || len>1048576)return 0;
+    if(shooter==VF5FS){
+      U size=len-n+insert,cap=get(src-8),refs=get(src-4);
+      if(!glSpan(src,len+1))return 0;
+      if((int)refs<=0 && size<=cap && src!=0x8bb24f4 && cap<=2097152 && glSpan(src,cap+1)){
+        if(insert>n)for(U i=len;i>b+n;i--)*address(src+i-1-n+insert)=*address(src+i-1);
+        if(insert<n)for(U i=b+n;i<len;i++)*address(src+i-n+insert)=*address(src+i);
+        put(src-12,size);put(src-4,0);*address(src+size)=0;return 1;
+      }
+      U capacity=size;
+      if(size>cap && cap<1048576 && size<cap*2)capacity=cap*2;
+      U ptr=allocateBlock(capacity+13);if(!ptr)return 0;
+      put(ptr,size);put(ptr+4,capacity);put(ptr+8,0);
+      memcpy(address(ptr+12),address(src),b);
+      memcpy(address(ptr+12+b+insert),address(src+b+n),len-b-n);
+      *address(ptr+12+size)=0;put(a,ptr+12);
+      if(src!=0x8bb24f4){
+        if((int)refs>0)put(src-4,refs-1);
+        else releaseBlock(src-12);
+      }
+      return 1;
+    }
     U size=len-n+insert,p=allocateBlock(size+13);
     if(!p||!glSpan(src,len))return 0;
     put(p,size);put(p+4,size);put(p+8,0);
@@ -1134,6 +1155,7 @@ static int runtime(const char *name) {
              pathIs(a, "GL_EXT_framebuffer_object");
   else if (IS("_ZNSs4_Rep10_M_disposeERKSaIcE") ||
            IS("_ZNSs4_Rep10_M_destroyERKSaIcE")) {
+    if(shooter==VF5FS && a!=0x8bb24e8)releaseBlock(a);
   } else if(IS("_ZNSsC1Ev")||IS("_ZNSsaSEPKc")){
     assign(a,b,IS("_ZNSsC1Ev")?0:length(b),0);result=a;
   } else if(PAD_GAME && IS("ldiv")){
@@ -1203,7 +1225,11 @@ static int runtime(const char *name) {
     put(a,0);
   } else if (IS("_ZNSsC1ERKSs") || (PAD_GAME && IS("_ZNSsC2ERKSs"))) {
     if(shooter==VF5FS && get(b) && (int)get(get(b)-4)<0)assign(a,get(b),strsize(b),0);
-    else put(a, get(b));
+    else{
+      U p=get(b);
+      if(shooter==VF5FS && p && p!=0x8bb24f4 && a!=b)put(p-4,get(p-4)+1);
+      put(a,p);
+    }
     result = a;
   } else if (IS("_ZNSs6assignEPKcj") || IS("_ZNSs6appendEPKcj")) {
     assign(a, b, n, IS("_ZNSs6appendEPKcj"));
@@ -1280,7 +1306,11 @@ static int runtime(const char *name) {
     }
   } else if (IS("_ZNSs6assignERKSs")) {
     if(shooter==VF5FS && get(b) && (int)get(get(b)-4)<0)assign(a,get(b),strsize(b),0);
-    else put(a, get(b));
+    else{
+      U p=get(b);
+      if(shooter==VF5FS && p && p!=0x8bb24f4 && a!=b)put(p-4,get(p-4)+1);
+      put(a,p);
+    }
     result = a;
   } else if(shooter==VF5FS && IS("_ZNSbIwSt11char_traitsIwESaIwEE12_M_leak_hardEv")){
     U len=strsize(a),src=get(a);
