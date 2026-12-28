@@ -75,7 +75,6 @@ static int device(U fd, U cmd, U p) {
       orRequests[slot]=pending;
       boot.controls[6][slot]++;
       boot.controls[6][slot+3]=boot.frames;
-      put(p,pending|0xf0000000);
     }
     if ((pending & 4095) == 0x210)
       break;
@@ -107,7 +106,6 @@ static int device(U fd, U cmd, U p) {
       put(p + 12, replySize);
     }
     if(shooter==OR2){
-      put(p,pending|0xf0000000);
       pending=orRequests[2]?orRequests[2]:orRequests[1]?orRequests[1]:orRequests[0];
     }else pending=0;
     break;
