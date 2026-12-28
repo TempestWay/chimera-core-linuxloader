@@ -64,6 +64,7 @@ static int streamIO(const char *name,U *result){
       put(0x84e7978,144);
       put(0x84e7a34,0x84e7984);put(0x84e7a38,0x84e7998);
     }
+    if(shooter==VF5FS)put(a+12,0x1002);
     put(a+20,0);return 1;
   }
   if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSt8ios_baseD2Ev")){
@@ -118,6 +119,35 @@ static int streamIO(const char *name,U *result){
   int writeChar=shooter==VF5FS && (same(name,"_ZNSo3putEc") ||
       (prefix(name,"_ZStlsISt") && !same(name,"_ZStlsISt11char_traitsIcEERSt13basic_ostreamIcT_ES5_PKc")));
   if(writeBytes||writeChar||prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
+    if(shooter==VF5FS && get(a)==0x88ccacc){
+      // prj::ostrstream has an inline, fixed-capacity buffer. The game
+      // reserves one extra byte for str() to append its terminator.
+      U p=get(a+24),end=get(a+28),src=b,len=0;
+      if(end<p)return 0;
+      if(writeBytes)len=n;
+      else if(writeChar || prefix(name,"_ZSt4endl")){
+        src=CAB_SYS+0x6000;*address(src)=writeChar?b:10;len=1;
+      }else if(prefix(name,"_ZNSolsE")){
+        U v=b,flags=get(a+52),base=flags&8?16:flags&64?8:10;
+        int neg=same(name,"_ZNSolsEl") && base==10 && (int)v<0;
+        if(neg)v=0-v;
+        src=CAB_SYS+0x6020;
+        do{
+          U digit=v%base;
+          *address(--src)=digit<10?'0'+digit:((flags&0x4000)?'A':'a')+digit-10;
+          v/=base;
+        }while(v);
+        if(neg)*address(--src)='-';
+        len=CAB_SYS+0x6020-src;
+      }else if(prefix(name,"_ZStlsIc")){src=get(b);len=strsize(b);}
+      else len=length(b);
+      if(len>end-p){put(a+60,get(a+60)|1);len=end-p;}
+      if(len){
+        if(!glSpan(src,len)||!glSpan(p,len))return 0;
+        memcpy(address(p),address(src),len);put(a+24,p+len);
+      }
+      *result=a;return 1;
+    }
     U obj=a+(shooter==VF5?84:40);
     if(shooter==VF5 && get(a)!=0x85f7bac)return 0;
     if(writeBytes){
