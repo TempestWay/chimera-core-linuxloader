@@ -1087,7 +1087,18 @@ static int runtime(const char *name) {
   } else if(shooter==VF5FS && IS("syscall") && a==224){
     result=current+1;
   } else if (IS("ioctl") && a >= 200 && a < 256) {
-    if (b == 0x8927) {
+    // SBXX configures an isolated emulated interface. Store the ifreq values
+    // in the savestate; no socket or network setting reaches the host.
+    static U nicFlags=0x43,nicIP=0xc820a8c0,nicMask=0x00ffffff,nicBroadcast=0xff20a8c0;
+    if(shooter==VF5FS && b>=0x8913 && b<=0x891c && b!=0x8917 && b!=0x8918){
+      if(!glSpan(n,32))return 0;
+      U *field=b<=0x8914?&nicFlags:b<=0x8916?&nicIP:b<=0x891a?&nicBroadcast:&nicMask;
+      if(!(b&1))*field=b==0x8914?get(n+16)&65535:get(n+20);
+      else if(b==0x8913)put(n+16,*field);
+      else{put(n+16,2);put(n+20,*field);}
+    }else if(shooter==VF5FS && (b==0x890b || b==0x890c || b==0x891e)){
+      result=0;
+    }else if (b == 0x8927) {
       *address(n + 16) = 1;
       for (U i = 0; i < 6; i++)
         *address(n + 18 + i) = i + 2;
@@ -1694,6 +1705,23 @@ static int runtime(const char *name) {
     // Cabinet is disconnected. Do not consult host DNS.
     put(CAB_SYS+0x810,1);
     if(IS("gethostbyname_r")){put(boot.args[4],0);put(get(sp+24),1);}
+  } else if(shooter==VF5FS && IS("kill")){
+    result=a==121?0:~0u;
+    if(result)put(CAB_SYS+0x800,3);
+  } else if(shooter==VF5FS && (IS("waitpid") || IS("execlp") || IS("umount"))){
+    result=~0u;put(CAB_SYS+0x800,IS("waitpid")?10:2);
+  } else if(shooter==VF5FS && IS("inet_ntop")){
+    U len=boot.args[3],used=0;
+    if(a!=2 || !glSpan(b,4) || !glSpan(n,len))return 0;
+    B temp[16];
+    for(U i=0;i<4;i++){
+      U part=*address(b+i);
+      if(part>=100)temp[used++]='0'+part/100;
+      if(part>=10)temp[used++]='0'+part/10%10;
+      temp[used++]='0'+part%10;temp[used++]=i==3?0:'.';
+    }
+    if(used<=len){memcpy(address(n),temp,used);result=n;}
+    else put(CAB_SYS+0x800,28);
   } else if(shooter==VF5FS && IS("htons")){
     result=((a&255)<<8)|((a>>8)&255);
   } else if(shooter==VF5FS && IS("inet_pton")){

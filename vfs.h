@@ -19,7 +19,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     "121\n","nameserver 192.168.32.1\n",
     "192.168.32.200\n","255.255.255.0\n","192.168.32.1\n",""
   };
-  if(shooter==VF5 && same(name,"popen")){
+  if((shooter==VF5 || shooter==VF5FS) && same(name,"popen")){
     // Return the output of the cabinet's fixed queries as plain data.
     const char *fields[]={
       "ifconfig eth0 | grep \"inet addr\" | awk '{print $2;}'| sed s#addr:##",
@@ -35,7 +35,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       report=3+(i==4?0:i);offset=0;*result=197;return 1;
     }
   }
-  if(shooter==VF5 && same(name,"fgets") && n==197){
+  if((shooter==VF5 || shooter==VF5FS) && same(name,"fgets") && n==197){
     const char *s=report<3?reports[report]:network[report-3];
     if(!b || !s[offset]){*result=0;return 1;}
     U i=0;
@@ -193,7 +193,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=lookupEntry(local);
     }
     U len=0;
-    if(shooter==VF5 && (same(path,"/var/run/dhcpcd-eth0.pid") || same(path,"/etc/resolv.conf"))){
+    if((shooter==VF5 || shooter==VF5FS) && (same(path,"/var/run/dhcpcd-eth0.pid") || same(path,"/etc/resolv.conf"))){
       U idx=same(path,"/etc/resolv.conf")?5:4;
       id=MAX_ENTRIES+6+idx;while(network[idx][len])len++;
     }
