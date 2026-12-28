@@ -38,8 +38,24 @@ static int runtime(const char *name) {
   static U completed[12],mainWait;
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
+  if(shooter && IS("glXChooseFBConfigSGIX"))name="glXChooseFBConfig";
+  if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
+  if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
+  if(shooter && (IS("glXQueryServerString")||IS("glXGetClientString"))){
+    U key=IS("glXGetClientString")?b:n;
+    const char *value=key==1?"NVIDIA Corporation":key==2?"1.3":"GLX_SGIX_fbconfig GLX_SGIX_pbuffer GLX_ARB_get_proc_address GLX_SGI_video_sync";
+    result=0xacdc000+128*(key&3);
+    for(U i=0;i<127;i++)if(!(*address(result+i)=value[i]))break;
+  }else if(shooter && (IS("glXIsDirect")||IS("glXCopyContext")))result=1;
+  else if(shooter && IS("glXSwapIntervalSGI"))result=0;
+  else if(shooter && IS("glXCreateGLXPbufferSGIX")){
+    offWidth=n;offHeight=boot.args[3];
+    if(!offWidth||!offHeight||offWidth>4096||offHeight>4096)return 0;
+    boot.pbuffers++;result=2;
+  }else if(shooter && (IS("glXGetFBConfigAttribSGIX")||IS("glXGetConfig"))){
+    put(boot.args[3],n==5?1:n==12?24:n==13?8:8);
+  }else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
   else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/mwlogo"))mediaLogo=1;
   else if(shooter && IS("XQueryPointer")){
     if(n)put(n,1);

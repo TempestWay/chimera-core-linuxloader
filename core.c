@@ -325,6 +325,13 @@ static void runFrame(void) {
   boot.locks = get(0xa0a1800);
   boot.mask = get(0xa0a1804);
   if((rambo||ghost||shooter) && boot.error){
+    if(shooter && boot.missed<48){
+      U frame=r[5];
+      for(U j=0;j<16 && glSpan(frame,8);j++){
+        memcpy(boot.missing[47]+4*j,address(frame+4),4);
+        U prev=get(frame);if(prev<=frame)break;frame=prev;
+      }
+    }
     for(U i=0;i<8;i++)boot.controls[0][i]=r[i];
     for(U i=0;i<56 && glSpan(sp+4*i,4);i++)boot.controls[1+i/8][i%8]=get(sp+4*i);
   }else if(gunGame)for(U i=0;i<=created;i++){

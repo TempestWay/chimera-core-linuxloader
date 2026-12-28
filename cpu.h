@@ -218,6 +218,11 @@ static void extended(void) {
     return;
   }
   U m = byte(), a = m < 192 ? ea(m) : 0, k = (m >> 3) & 7;
+  if(code==0x50 && m>=192){
+    U j=m&7;
+    r[k]=(scalar[j]>>31)|((lanes[j][0]>>31)<<1)|((lanes[j][1]>>31)<<2)|((lanes[j][2]>>31)<<3);
+    return;
+  }
   if(code==0x5a){
     U j=m&7;
     typedef union {double d;U u[2];} Real;
