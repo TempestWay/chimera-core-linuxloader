@@ -639,6 +639,13 @@ static int graphics(const char *name, U *result) {
     }
     return 0;
   }
+  if(shooter==VF5 && same(name,"glBufferSubDataARB")){
+    U len=get(sp+12),ptr=get(sp+16);
+    if(!len)return 1;
+    if(len>64*1024*1024 || !glSpan(ptr,len))return 0;
+    struct {U target;uint64_t offset,size;B *data;} upload={a,b,len,address(ptr)};
+    checkedGL(124,(uint64_t)&upload,0,0,0,0);glCalls++;return 1;
+  }
   if (same(name, "glBufferData") || same(name, "glBufferDataARB")) {
     U ptr = get(sp + 12);
     if (b > 64 * 1024 * 1024 ||

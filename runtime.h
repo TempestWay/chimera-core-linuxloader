@@ -116,7 +116,28 @@ static int runtime(const char *name) {
   if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
   if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(shooter==VF5 && IS("__dynamic_cast")){
+  if(shooter==VF5 && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
+    static U saved;
+    B delimiters[256]={0};
+    for(U i=0;i<1048576 && !boot.error;i++){
+      B c=*address(b+i);if(!c)break;delimiters[c]=1;
+    }
+    int token=IS("strtok")||IS("strtok_r");
+    U p=a;
+    if(token && !p)p=IS("strtok")?saved:get(n);
+    if(p){
+      if(!IS("strcspn"))while(!boot.error && delimiters[*address(p)])p++;
+      if(token){
+        if(*address(p))result=p;
+        while(!boot.error && *address(p) && !delimiters[*address(p)])p++;
+        if(*address(p))*address(p++)=0;
+        if(IS("strtok"))saved=p;else put(n,p);
+      }else{
+        if(IS("strcspn"))while(!boot.error && *address(p) && !delimiters[*address(p)])p++;
+        result=p-a;
+      }
+    }
+  }else if(shooter==VF5 && IS("__dynamic_cast")){
     if(a && glSpan(a,4)){
       U table=get(a);
       if(!glSpan(table-8,8))return 0;
@@ -1171,6 +1192,16 @@ static int runtime(const char *name) {
   } else if(IS("asinf")||IS("acosf")||IS("acos")||IS("asin")){
     double x=IS("asinf")||IS("acosf")?fl(a):read64(sp+4),y=__builtin_sqrt(1-x*x);
     top=(top-1)&7;fp[top]=prefix(name,"asin")?angle(x,y):angle(y,x);
+  } else if(shooter==VF5 && IS("roundf")){
+    // IEEE binary32, halfway cases round away from zero.
+    U mag=a&0x7fffffff,exp=mag>>23;
+    if(exp<126)mag=0;
+    else if(exp==126)mag=0x3f800000;
+    else if(exp<150){
+      U unit=1u<<(150-exp);
+      mag=(mag+(unit>>1))&~(unit-1);
+    }
+    top=(top-1)&7;fp[top]=fl((a&0x80000000)|mag);
   } else if(IS("sqrtf")||IS("sqrt")){
     top=(top-1)&7;
     fp[top]=IS("sqrtf")?__builtin_sqrtf(fl(a)):__builtin_sqrt(read64(sp+4));
