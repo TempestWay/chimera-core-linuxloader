@@ -281,6 +281,13 @@ static int runtime(const char *name) {
     *address(result+size)=0;
   }else if((shooter==LGJ || shooter==LGJSP) && IS("cgGetProgramString"))result=a;
   else if((shooter==LGJ || shooter==LGJSP) && IS("cgDestroyProgram"))releaseBlock(a);
+  else if(shooter==VT3 && IS("cgGLGetLatestProfile"))result=a==8?6150:a==9?7000:6145;
+  else if(shooter==VT3 && IS("cgGLSetOptimalOptions")){}
+  else if(shooter==VT3 && IS("cgGLIsProfileSupported"))result=a==6150 || a==7000;
+  else if(shooter==VT3 && IS("cgGetProfileString")){
+    result=CAB_SYS+(a==6150?0x7560:0x7570);
+    memcpy(address(result),a==6150?"arbvp1":"arbfp1",7);
+  }
   else if(shooter && IS("cgGLIsProfileSupported"))
     result=(shooter==LGJ || shooter==LGJSP) && (a==6150 || a==7000 || (a>=7007 && a<=7009));
   else if(shooter && (IS("cgSetErrorCallback")||IS("cgGetError")||IS("cgDestroyContext"))){}
@@ -939,7 +946,7 @@ static int runtime(const char *name) {
     assign(a,b,IS("_ZNSsC1Ev")?0:length(b),0);result=a;
   } else if(IS("_ZNSsD1Ev")){
     put(a,0);
-  } else if (IS("_ZNSsC1ERKSs")) {
+  } else if (IS("_ZNSsC1ERKSs") || (PAD_GAME && IS("_ZNSsC2ERKSs"))) {
     put(a, get(b));
     result = a;
   } else if (IS("_ZNSs6assignEPKcj") || IS("_ZNSs6appendEPKcj")) {
@@ -1122,6 +1129,9 @@ static int runtime(const char *name) {
       }else return 0;
       result++;
     }
+  } else if(shooter==OR2 && IS("snprintf") && !n){
+    if(b && glSpan(a,1))*address(a)=0;
+    result=~0u;
   } else if (IS("snprintf") || IS("vsnprintf"))
     result = format(a, b, n, IS("snprintf") ? sp + 16 : boot.args[3]);
   else if (IS("sprintf") || IS("vsprintf"))
