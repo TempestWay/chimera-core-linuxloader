@@ -39,7 +39,37 @@ static int runtime(const char *name) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
   if(shooter && IS("open64"))name="open";
-  if((shooter==LGJSP||shooter==HOTD4SP) && IS("open") && pathIs(a,"/dev/ttyS0"))result=RIDE;
+  if(shooter && IS("sched_get_priority_max"))result=a?99:0;
+  else if(shooter && IS("sched_get_priority_min"))result=a?1:0;
+  else if(shooter && (IS("nice")||IS("pthread_cancel")||IS("__res_init")||IS("daemon")))result=0;
+  else if(shooter && IS("pthread_cond_timedwait")){
+    if(current){
+      tasks[current].wake=boot.frames+1;r[0]=110;ip=pop();yieldWorker();return 1;
+    }
+    result=110;
+  }else if(shooter && IS("__ctype_get_mb_cur_max"))result=1;
+  else if(shooter && (IS("__ctype_b_loc")||IS("__ctype_tolower_loc")||IS("__ctype_toupper_loc"))){
+    U kind=IS("__ctype_b_loc")?0:IS("__ctype_tolower_loc")?1:2;
+    result=0xacda000+kind*2048;put(result,result+528);
+    for(U i=0;i<256;i++){
+      U lower=i>='a'&&i<='z',upper=i>='A'&&i<='Z',digit=i>='0'&&i<='9',space=i==32||(i>=9&&i<=13);
+      if(kind)put(result+528+4*i,kind==1&&upper?i+32:kind==2&&lower?i-32:i);
+      else{
+        U v=upper*256+lower*512+(upper||lower)*1024+digit*2048+(digit||((i|32)>='a'&&(i|32)<='f'))*4096+space*8192+
+            (i>=32&&i<127)*16384+(i>32&&i<127)*32768+(i==9||i==32)+2*(i<32||i==127)+
+            4*(i>32&&i<127&&!upper&&!lower&&!digit)+8*(upper||lower||digit);
+        *address(result+528+i*2)=v;*address(result+529+i*2)=v>>8;
+      }
+    }
+  }else if(shooter && IS("strerror")){
+    result=0xacd7080;memcpy(address(result),"Guest I/O error",16);
+  }else if(shooter && IS("memchr")){
+    if(!glSpan(a,n))return 0;
+    for(U i=0;i<n;i++)if(*address(a+i)==(B)b){result=a+i;break;}
+  }else if(shooter && IS("cgGLIsProfileSupported"))result=0;
+  else if(shooter && (IS("cgSetErrorCallback")||IS("cgGetError")||IS("cgDestroyContext"))){}
+  else if(shooter && (IS("cgCreateContext")||IS("cgIsContext")))result=1;
+  else if((shooter==LGJSP||shooter==HOTD4SP) && IS("open") && pathIs(a,"/dev/ttyS0"))result=RIDE;
   else if(shooter && a==RIDE && (IS("read")||IS("write")))result=rideIO(IS("write"),b,n);
   else if(shooter && a==RIDE && (IS("tcflush")||IS("close")||IS("fcntl")||IS("ioctl"))){
     if(IS("ioctl") && b==0x541b && n)put(n,22-ridePos);
@@ -138,7 +168,7 @@ static int runtime(const char *name) {
     // Guest affinity has no effect on the single host interpreter.
   }else if(rambo && IS("clock")){
     result=(U)((uint64_t)boot.frames*1000000/60)+(boot.steps-frameStartSteps)/3001;
-  }else if ((IS("usleep") || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
+  }else if ((IS("usleep") || (shooter && IS("sched_yield")) || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
     r[0] = 0;
     ip = pop();
     tasks[current].wake=boot.frames+1+(IS("usleep")?(U)((uint64_t)a*60/1000000):0);
@@ -230,13 +260,13 @@ static int runtime(const char *name) {
       tasks[i].wait=0;tasks[i].wake=boot.frames+1;put(a,n-1);break;
     }
   }else if (IS("sem_post")){
-    if(ghost)for(U i=1;i<=created;i++)if(tasks[i].wait==a){
+    if(ghost||shooter)for(U i=1;i<=created;i++)if(tasks[i].wait==a){
       tasks[i].wait=0;r[0]=0;ip=pop();resumeWorker(i);
       return 1;
     }
     put(a, get(a) + 1);
   }else if (IS("sem_wait")) {
-    if(ghost && current && !get(a)){
+    if((ghost||shooter) && current && !get(a)){
       tasks[current].wait=a;r[0]=0;ip=pop();yieldWorker();
       return 1;
     }

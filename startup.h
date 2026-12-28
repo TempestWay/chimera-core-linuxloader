@@ -72,6 +72,10 @@ static void imported(U slot) {
     boot.error = 3;
     return;
   }
+  if(shooter==HOTDEX){
+    if(same(boot.symbol,"__cxa_vec_new2"))boot.symbol[13]=0;
+    if(same(boot.symbol,"__cxa_vec_delete2"))boot.symbol[16]=0;
+  }
   boot.ret = get(sp);
   for (int j = 0; j < 5; j++)
     boot.args[j] = get(sp + 4 + 4 * j);
