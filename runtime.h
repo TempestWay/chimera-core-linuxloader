@@ -139,7 +139,26 @@ static int runtime(const char *name) {
   }else if(shooter && IS("memchr")){
     if(!glSpan(a,n))return 0;
     for(U i=0;i<n;i++)if(*address(a+i)==(B)b){result=a+i;break;}
-  }else if(shooter && IS("cgGLIsProfileSupported"))result=0;
+  }else if((shooter==LGJ || shooter==LGJSP) && IS("cgCreateProgram")){
+    // Both Jungle releases include ARB programs alongside the Cg sources.
+    // Expose the matching ZIP entry as a guest-owned program string.
+    char path[136];U len=0;
+    const char *src=boot.path;
+    if(src[0]=='.' && src[1]=='/')src+=2;
+    else if(*src=='/')src++;
+    while(len<127 && src[len]){path[len]=src[len];len++;}
+    if(len<4 || len==127 || !same(src+len-3,".cg"))return 0;
+    memcpy(path+len-3,".asm_gl",8);
+    U id=lookupEntry(path);
+    if(!id)return 0;
+    U size=entries[id-1].size;
+    if(size<10 || size>1048576)return 0;
+    result=allocateBlock(size+1);
+    if(!result || !readEntry(id,0,address(result),size))return 0;
+    *address(result+size)=0;
+  }else if((shooter==LGJ || shooter==LGJSP) && IS("cgGetProgramString"))result=a;
+  else if((shooter==LGJ || shooter==LGJSP) && IS("cgDestroyProgram"))releaseBlock(a);
+  else if(shooter && IS("cgGLIsProfileSupported"))result=0;
   else if(shooter && (IS("cgSetErrorCallback")||IS("cgGetError")||IS("cgDestroyContext"))){}
   else if(shooter && (IS("cgCreateContext")||IS("cgIsContext")))result=1;
   else if((shooter==LGJSP||shooter==HOTD4SP) && IS("open") && pathIs(a,"/dev/ttyS0"))result=RIDE;

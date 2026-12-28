@@ -1,7 +1,7 @@
 // Address-ordered extents kept in the core state, outside guest-writable RAM.
 // Strings and other permanent objects may still leave gaps between extents.
 typedef struct { U addr, capacity, used; } Extent;
-// Rambo creates hundreds of thousands of small UI objects. Keep indices stable
+// Rambo and the Jungle games create hundreds of thousands of small UI objects. Keep indices stable
 // and reuse equal-sized allocations without shifting the entire extent table.
 enum { RAMBO_BLOCKS=4194304, BIN_COUNT=4096 };
 static Extent blocks[RAMBO_BLOCKS];
@@ -26,7 +26,7 @@ static void releaseBlock(U ptr){
   U i=findBlock(ptr);
   if(i==blockCount||blocks[i].addr!=ptr||!blocks[i].used)return;
   blocks[i].used=0;
-  if(rambo){
+  if(rambo || shooter==LGJ || shooter==LGJSP){
     U bin=sizeBin(blocks[i].capacity);
     freeNext[i]=bins[bin];bins[bin]=i+1;
     return;
@@ -41,7 +41,7 @@ static U allocateBlock(U len){
   if(len>sizeof image)goto exhausted;
   U align=ghost?31u:15u;
   U cap=((len?len:1)+align)&~align;
-  if(rambo){
+  if(rambo || shooter==LGJ || shooter==LGJSP){
     U bin=sizeBin(cap),prev=0;
     for(U link=bins[bin];link && link<=blockCount;){
       Extent *e=blocks+link-1;
