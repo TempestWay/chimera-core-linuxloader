@@ -265,6 +265,9 @@ static int startGame(void) {
     return 0;
   if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo||shooter?0x0ad00000:0x0a800000;
   if(shooter==VF5)heap=0xb500000;
+  // i386 libstdc++ copy relocations, basic_string::_Rep::_S_max_size.
+  if(shooter==VF5FS){put(0x8bb27c4,0x3ffffffc);put(0x8bb27c8,0xffffffE);}
+  if(shooter==VF5R)put(0x89a7094,0x3ffffffc);
   sp = STACK + sizeof stack - 64;
   int passTest=testBoot && shooter!=VT3 && shooter!=OR2;
   put(sp, passTest ? 2 : 1);

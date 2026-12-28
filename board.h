@@ -4,7 +4,8 @@ enum { SRAM_BYTES=180224, JUNGLE_SRAM_BYTES=262144 };
 static U sramBytes(void){
   return shooter==LGJ || shooter==LGJSP || PAD_GAME ? JUNGLE_SRAM_BYTES : SRAM_BYTES;
 }
-static B nv[4352 + JUNGLE_SRAM_BYTES + 1], shared[524288],
+static U eepromBytes(void){return shooter>=VF5 && shooter<=VF5R?8192:4352;}
+static B nv[8192 + JUNGLE_SRAM_BYTES + 1], shared[524288],
     pci[256] = {[64] = 1, [65] = 4, [88] = 1, [89] = 5};
 static U pending, cursor, latch;
 static int pathIs(U a, const char *path) {
@@ -22,11 +23,11 @@ static int device(U fd, U cmd, U p) {
       put(p, 0x08560000);
     else if (cmd == 0x720) {
       U buf = get(p + 8), kind = get(p + 4);
-      if (kind == 1 && latch < 4352)
+      if (kind == 1 && latch < eepromBytes())
         *address(buf) = nv[latch++];
       else if (kind == 2 || kind == 3) {
         latch = 256u * (*address(p + 1)) + *address(buf);
-        if (latch >= 4352)
+        if (latch >= eepromBytes())
           return 0;
         if (kind == 3)
           nv[latch++] = *address(buf + 1);
@@ -46,7 +47,7 @@ static int device(U fd, U cmd, U p) {
     if (off > sramBytes() || n > sramBytes() - off)
       return 0;
     for (U i = 0; i < n; i++) {
-      B *v = nv + 4352 + off + i;
+      B *v = nv + eepromBytes() + off + i;
       if (cmd == 0x601)
         *address(mem + i) = *v;
       else

@@ -485,7 +485,8 @@ static int graphics(const char *name, U *result) {
       return 0;
     U span = compressed ? args.v[6] : w * h * 16 + 8;
     int hdr=shooter==OR2 && !compressed && !sub && w==32 && h==32 &&
-            args.v[6]==0x80e1 && args.v[7]==0x8367 && p>=STACK && p-STACK<=sizeof stack-4096;
+            ((args.v[6]==0x80e1 && args.v[7]==0x8367) ||
+             (args.v[6]==0x84f9 && args.v[7]==0x84fa)) && p>=STACK && p-STACK<=sizeof stack-4096;
     if (p && !hdr && (span > sizeof image || p - BASE > sizeof image - span)) {
       // ABC's depth-of-field filter builds an RGBA8 lookup row on the
       // i386 stack. One row has no inter-row padding. Check the whole row.

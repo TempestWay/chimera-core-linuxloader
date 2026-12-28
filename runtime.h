@@ -1127,8 +1127,14 @@ static int runtime(const char *name) {
       if(!*address(src)){if(!result)result=~0u;break;}
       U dst=get(sp+12+result*4),start=src;
       c=*address(fmt++);
+      U width=0;
+      if(PAD_GAME && *address(fmt-1)!='0'){
+        while(c>='0' && c<='9'){width=width*10+c-'0';c=*address(fmt++);}
+        if(c=='l')c=*address(fmt++);
+      }
+      if(!width)width=1048576;
       if(c=='s'){
-        while(*address(src)>32 && src-start<1048576)src++;
+        while(*address(src)>32 && src-start<width && src-start<1048576)src++;
         if(!glSpan(dst,src-start+1)||!glSpan(start,src-start))return 0;
         memcpy(address(dst),address(start),src-start);*address(dst+src-start)=0;
       }else if(shooter==OR2 && c=='0' && *address(fmt)=='8' && *address(fmt+1)=='x'){
@@ -1148,7 +1154,7 @@ static int runtime(const char *name) {
         if(neg||*address(src)=='+')src++;
         if((U)(*address(src)-48)>=10)break;
         U v=0;
-        while((U)(*address(src)-48)<10)v=v*10+*address(src++)-48;
+        while(src-start<width && (U)(*address(src)-48)<10)v=v*10+*address(src++)-48;
         put(dst,neg?0-v:v);
       }else return 0;
       result++;
