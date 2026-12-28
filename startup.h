@@ -187,6 +187,9 @@ static void imported(U slot) {
 static void step(void) {
   ip = boot.pc;
   if(ip>=PROC_BASE){
+    if(shooter==HOTDEX && ip==0xffffff48){
+      sp+=16;psmPending=r[0]!=0;r[0]=0;boot.pc=pop();return;
+    }
     if(shooter==HOTDEX && ip>=0xffffff60 && ip<=0xffffff7c){
       if(ip==0xffffff64){gsCallback=get(sp+8);gsContext=get(sp+12);}
       if(ip==0xffffff60 || ip==0xffffff6c)gsCallback=0;
@@ -258,6 +261,12 @@ static void step(void) {
   if(shooter && shooter<=HOTD4SP && (!testBoot || shooter!=HOTD4SP)){
     // These builds statically link the XFree86 video mode client.
     U getModes=shooter==LGJ?0x84f6941:shooter==LGJSP?0x851cca5:0x83c6b19;
+    if(shooter<=LGJSP && ip==(shooter==LGJ?0x84f66c8:0x851ca2c)){
+      U clock=get(sp+12),mode=get(sp+16);
+      cabinetMode(0xacd60b0,0xacd60b4);
+      put(clock,get(0xacd6000));memcpy(address(mode),address(0xacd6004),36);
+      r[0]=1;boot.pc=pop();return;
+    }
     if(ip==getModes){
       cabinetMode(get(sp+12),get(sp+16));r[0]=1;boot.pc=pop();return;
     }

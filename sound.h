@@ -8,7 +8,11 @@ typedef struct {
 static Voice voices[128];
 // Ghost Squad's snd_util interface exposes a planar float callback.
 // The guest renders its own PCM into reserved memory on its normal sound tick.
-enum { GS_PLANES=0xaed0000, GS_LEFT=0xaed1000, GS_RIGHT=0xaed2000 };
+enum { EX_PLANES=0xace4000, EX_PCM=0xace5000 };
+#define GS_PLANES (shooter==HOTDEX?0xace0000u:0xaed0000u)
+#define GS_LEFT (GS_PLANES+4096u)
+#define GS_RIGHT (GS_PLANES+8192u)
+static U psmCallback,psmContext,psmFrame,psmPending;
 static U gsCallback,gsContext,gsPending,gsMixFrame;
 #include "ghost_al.h"
 static void mixFrame(void){
@@ -71,6 +75,16 @@ static void mixFrame(void){
     if(x==x)mix[2*i+c]=(int)((x>1?1:x< -1?-1:x)*65534);
   }
   gsPending=0;
+ }
+ if(shooter==HOTDEX && psmPending){
+  // The PSM callback writes six planar signed 16-bit channels.
+  for(U i=0;i<800;i++)for(U c=0;c<2;c++){
+    U p=EX_PCM+2*i;
+    int front=(int16_t)get(p+2048*c),center=(int16_t)get(p+4096);
+    int back=(int16_t)get(p+2048*(4+c)),sub=(int16_t)get(p+6144);
+    mix[2*i+c]+=front*2+center+back+sub/2;
+  }
+  psmPending=0;
  }
  if(ghost)gsMix(mix);
  U peak=0;

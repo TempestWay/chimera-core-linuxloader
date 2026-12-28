@@ -39,7 +39,19 @@ static int runtime(const char *name) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2], result = 0;
 #define IS(x) same(name, x)
   if(shooter && IS("open64"))name="open";
-  if(shooter && IS("sched_get_priority_max"))result=a?99:0;
+  if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
+  else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/mwlogo"))mediaLogo=1;
+  else if(shooter && IS("XQueryPointer")){
+    if(n)put(n,1);
+    if(boot.args[3])put(boot.args[3],0);
+    for(U i=0;i<4;i++){
+      U dst=get(sp+20+i*4);
+      if(dst)put(dst,((aim[i&1]+10000)*((i&1)?VIDEO_H:VIDEO_W))/20000);
+    }
+    U mask=get(sp+36);if(mask)put(mask,(keys&16)?256:0);
+    result=1;
+  }else if(shooter && IS("XLookupString"))result=0;
+  else if(shooter && IS("sched_get_priority_max"))result=a?99:0;
   else if(shooter && IS("sched_get_priority_min"))result=a?1:0;
   else if(shooter && (IS("nice")||IS("pthread_cancel")||IS("__res_init")||IS("daemon")))result=0;
   else if(shooter && IS("pthread_cond_timedwait")){
@@ -88,7 +100,14 @@ static int runtime(const char *name) {
     result=0xacd8000;put(result,result+32);
     for(U j=0;j<8;j++)put(result+32+j*4,0xffffff60+j*4);
   }else if(shooter==HOTDEX && IS("PSMALSA_Create"))result=0xacd8100;
-  else if(shooter==HOTDEX && IS("PSMALSA_SetNotifyCallback")){gsCallback=b;gsContext=n;}
+  else if(shooter==HOTDEX && IS("PSMALSA_SetNotifyCallback")){psmCallback=b;psmContext=n;}
+  else if(shooter==HOTDEX && IS("PSMALSA_ExecuteMain") && psmCallback && psmFrame!=boot.frames){
+    psmFrame=boot.frames;
+    for(U j=0;j<6;j++)put(EX_PLANES+4*j,EX_PCM+2048*j);
+    memset(address(EX_PCM),0,6*2048);
+    push(800);push(EX_PLANES);push(6);push(psmContext);push(0xffffff48);
+    ip=psmCallback;return 1;
+  }
   else if(shooter==HOTDEX && (IS("PSMALSA_Start")||IS("PSMALSA_Stop")||IS("PSMALSA_Destroy")||IS("PSMALSA_ExecuteMain"))){}
   else if(shooter && (IS("__register_frame_info_bases")||IS("__deregister_frame_info_bases")||
         IS("dlclose")||IS("XLockDisplay")||IS("XUnlockDisplay")||IS("XSetErrorHandler")||
