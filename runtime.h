@@ -456,7 +456,7 @@ static int runtime(const char *name) {
   }else if(shooter && (IS("mkdir")||IS("creat")||IS("unlink")||IS("remove")||IS("fork")))result=~0u;
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
@@ -1607,6 +1607,6 @@ static int runtime(const char *name) {
   r[0] = result;
   ip = pop();
   if(shooter==VF5 && (IS("mallinfo") || IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")))sp+=4;
-  if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv")))sp+=4;
+  if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv") || (shooter==VF5FS && IS("_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv"))))sp+=4;
   return 1;
 }

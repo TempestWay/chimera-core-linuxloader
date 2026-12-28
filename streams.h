@@ -72,10 +72,31 @@ static int streamIO(const char *name,U *result){
     }
     return 1;
   }
-  if(prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
+  if(shooter==VF5FS){
+    // i386 ostringstream: streambuf at +4, string at +40, ios at +44.
+    if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEC1")){
+      U vt=CAB_SYS+0x6100;
+      put(vt,44);put(a,vt+12);put(a+64,0);
+      for(U i=4;i<36;i+=4)put(a+i,0);
+      put(a+36,b|16);assign(a+40,0,0,0);*result=a;return 1;
+    }
+    if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED1")||same(name,"_ZNSoD1Ev"))return 1;
+    if(same(name,"_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv")){
+      assign(a,get(b+40),strsize(b+40),0);*result=a;return 1;
+    }
+  }
+  int writeBytes=shooter==VF5FS && same(name,"_ZNSo5writeEPKci");
+  int writeChar=shooter==VF5FS && (same(name,"_ZNSo3putEc") ||
+      (prefix(name,"_ZStlsISt") && !same(name,"_ZStlsISt11char_traitsIcEERSt13basic_ostreamIcT_ES5_PKc")));
+  if(writeBytes||writeChar||prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
     U obj=a+(shooter==VF5?84:40);
     if(shooter==VF5 && get(a)!=0x85f7bac)return 0;
-    if(prefix(name,"_ZSt4endl")){
+    if(writeBytes){
+      if(n && !glSpan(b,n))return 0;
+      assign(obj,b,n,1);
+    }else if(writeChar){
+      *address(CAB_SYS+0x6000)=b;assign(obj,CAB_SYS+0x6000,1,1);
+    }else if(prefix(name,"_ZSt4endl")){
       *address((CAB_SYS+0x6000))=10;assign(obj,(CAB_SYS+0x6000),1,1);
     }else if(prefix(name,"_ZNSolsE")){
       U buf=(CAB_SYS+0x6000),p=buf+16,v=b;
@@ -164,7 +185,7 @@ static int streamIO(const char *name,U *result){
     if(take<n)put(s->ios+20,6);
     return 1;
   }
-  if(shooter==VF5 && same(name,"_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_")){
+  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_")){
     // Formatted char extraction reads one separator, skipping whitespace.
     if(!glSpan(b,1))return 0;
     while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
@@ -217,8 +238,8 @@ static int streamIO(const char *name,U *result){
     if(*address(p)=='.'){p++;while((U)(*address(p)-48)<10){step*=0.1;v+=step*(*address(p++)-48);}}
     if(start==p)put(s->ios+20,4);
     else if(name[9]=='b')*address(b)=v!=0;
-    else if(shooter==VF5 && name[9]=='d')write64(b,neg?-v:v);
-    else if(shooter==VF5 && (name[9]=='s'||name[9]=='t')){
+    else if((shooter==VF5 || shooter==VF5FS) && name[9]=='d')write64(b,neg?-v:v);
+    else if((shooter==VF5 || shooter==VF5FS) && (name[9]=='s'||name[9]=='t')){
       U val=neg?0u-(U)v:(U)v;*address(b)=val;*address(b+1)=val>>8;
     }
     else put(b,name[9]=='f'?bits(neg?-v:v):(neg?0u-(U)v:(U)v));
