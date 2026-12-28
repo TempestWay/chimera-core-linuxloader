@@ -132,7 +132,7 @@ static int runtime(const char *name) {
       memset(address(n),0,88);put(n+16,0100444);put(n+20,1);
       put(n+44,handles[b-100].size);put(n+48,4096);
     }
-  }else if(shooter==VF5 && (IS("mmap") || IS("munmap"))){
+  }else if((shooter==VF5 && (IS("mmap") || IS("munmap"))) || (shooter==VF5FS && (IS("mmap64") || IS("munmap")))){
     // Guest MAP_PRIVATE mappings are independent of fd lifetime and of
     // the transient ZIP inflate buffer. Retain allocation bases for unmap.
     static struct {U base,ptr,len;} maps[256];
@@ -143,7 +143,7 @@ static int runtime(const char *name) {
       }
     }else{
       U fd=boot.args[4],off=get(sp+24);
-      if(a || !b || b>MAX_ENTRY || boot.args[3]!=2 || fd<100 || fd>=100+FILE_COUNT)return 0;
+      if((IS("mmap64") && get(sp+28)) || a || !b || b>MAX_ENTRY || boot.args[3]!=2 || fd<100 || fd>=100+FILE_COUNT)return 0;
       File *f=handles+fd-100;
       if(!f->id || f->id>entryCount || off>=f->size)return 0;
       U take=f->size-off;if(take>b)take=b;
@@ -764,7 +764,7 @@ static int runtime(const char *name) {
     put(tm+28,days);
     while(mo<11&&days>=months[mo])days-=months[mo++];
     put(tm+12,days+1);put(tm+16,mo);put(tm+20,y-1900);result=tm;
-  } else if(IS("atof")||IS("__strtod_internal")){
+  } else if(IS("atof")||IS("__strtod_internal")||(shooter==VF5FS && IS("__strtof_internal"))){
     U p=a;
     while(*address(p)==' '||*address(p)==9)p++;
     int neg=*address(p)=='-';
@@ -783,7 +783,8 @@ static int runtime(const char *name) {
       while(e<310 && (U)(*address(p)-'0')<10)e=e*10+(*address(p++)-'0');
       while(e--)v*=down?0.1:10;
     }
-    if(b && IS("__strtod_internal"))put(b,p);
+    if(b && !IS("atof"))put(b,p);
+    if(IS("__strtof_internal"))v=(float)v;
     top=(top-1)&7;fp[top]=neg?-v:v;
   } else if(IS("atoi")||IS("__strtol_internal")||IS("__strtoul_internal")||IS("__strtoll_internal")){
     U base=IS("atoi")?10:n,p=a;
@@ -1114,6 +1115,14 @@ static int runtime(const char *name) {
     memset(address(p+12+keep),(raw?b:n)&255,size-keep);*address(p+12+size)=0;
     if(!raw)put(a,p+12);
     result=raw?p+12:a;
+  } else if(shooter==VF5FS && IS("_ZNSs6insertEjPKcj")){
+    U len=strsize(a),src=get(a),count=boot.args[3];
+    if(b>len || len>1048576 || count>1048576-len || (count && !glSpan(n,count)))return 0;
+    if(count){
+      assign(a,src,b,0);assign(a,n,count,1);
+      if(b<len)assign(a,src+b,len-b,1);
+    }
+    result=a;
   } else if((shooter==VF5 || shooter==VF5FS) && IS("_ZNSs6insertEjRKSsjj")){
     U len=strsize(a),src=get(a),other=strsize(n),from=get(n),pos=boot.args[3],count=boot.args[4];
     if(b>len || pos>other || len>1048576 || other>1048576)return 0;
@@ -1233,6 +1242,24 @@ static int runtime(const char *name) {
     write64(n,whole.d);
     top=(top-1)&7;
     fp[top]=x.d==whole.d?((b>>31)?-0.0:0.0):x.d-whole.d;
+  } else if(shooter==VF5FS && IS("__isinff")){
+    result=(a&0x7fffffff)==0x7f800000?((a>>31)?~0u:1u):0;
+  } else if(shooter==VF5FS && (IS("nextafter") || IS("nextafterf"))){
+    top=(top-1)&7;
+    if(IS("nextafterf")){
+      float x=fl(a),y=fl(b);
+      if(x!=x || y!=y)fp[top]=x+y;
+      else if(x==y)fp[top]=y;
+      else if(!x)fp[top]=fl((b&0x80000000u)|1u);
+      else fp[top]=fl(a+((x<y)==(x>0)?1u:~0u));
+    }else{
+      union {double d;uint64_t u;} x={read64(sp+4)},y={read64(sp+12)};
+      if(x.d!=x.d || y.d!=y.d)x.d+=y.d;
+      else if(x.d==y.d)x=y;
+      else if(!x.d)x.u=(y.u&(1ull<<63))|1;
+      else x.u+=(x.d<y.d)==(x.d>0)?1ull:~0ull;
+      fp[top]=x.d;
+    }
   } else if(shooter==VF5FS && IS("isinf")){
     result=(!a && (b&0x7fffffff)==0x7ff00000)?((b>>31)?~0u:1u):0;
   } else if(shooter==VF5FS && IS("sincosf")){

@@ -93,7 +93,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     }
     return 0;
   }
-  int stat=gunGame && (same(name,"__xstat") || same(name,"__lxstat") || (PAD_GAME && same(name,"__xstat64")));
+  int stat=gunGame && (same(name,"__xstat") || same(name,"__lxstat") || (PAD_GAME && (same(name,"__xstat64") || (shooter==VF5FS && same(name,"__lxstat64")))));
   if(dir || stat || same(name, "fopen") || same(name,"fopen64") || same(name, "open")) {
     if(stat)a=b;
     for (U i = 0; i < 127; i++)
@@ -204,7 +204,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if(!id)return 0;
     if(id<=MAX_ENTRIES)len=entries[id-1].size;
     if(stat){
-      for(U i=0;i<(same(name,"__xstat64")?96u:88u);i+=4)put(n+i,0);
+      for(U i=0;i<((same(name,"__xstat64") || (shooter==VF5FS && same(name,"__lxstat64")))?96u:88u);i+=4)put(n+i,0);
       put(n+16,0100644);put(n+20,1);put(n+44,len);
       *result=0;return 1;
     }
