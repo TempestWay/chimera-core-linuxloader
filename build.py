@@ -34,6 +34,7 @@ if crc.lower() != "0xdb9d8396" or profile not in (source/"config/gameData.c").re
 # Match the LinuxLoader cabinet ABI to each verified executable.
 patches=(source/"patching/patch.c").read_text(encoding="utf8")
 with (out/"profile.h").open("a") as f:
+    f.write("struct StartupRecord {unsigned addr,size;unsigned char data[6];};\n")
     # Serve the same read-only PCI configuration as LinuxLoader's sharedOpen.
     header=(source/"hardware/lindbergh/pciData.h").read_text(encoding="utf8")
     values=header.split("pci_000[4096] = {",1)[1].split("}",1)[0]
@@ -50,6 +51,18 @@ with (out/"profile.h").open("a") as f:
         for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
             f.write(f"#define {prefix}_{fn} {hooks[fn]}u\n")
 
+        if prefix in ("LGJ","LGJSP","HOTD4SP"):
+            # Include only the pinned loader's per-revision startup records.
+            # Its window and driver fixes belong to the GL bridge instead.
+            initial=patch.split("// Fixes",1)[0]
+            records=re.findall(r'(?m)^\s*patchMemoryFromString\((0x[0-9a-fA-F]+),\s*"([0-9a-fA-F]+)"\)',initial)
+            sizes={"LGJ":[2],"LGJSP":[6],"HOTD4SP":[2,1]}[prefix]
+            if [len(bytes.fromhex(data)) for addr,data in records]!=sizes:
+                raise ValueError("Unexpected startup profile for "+game_id)
+            f.write(f"static const struct StartupRecord {prefix}_startup[]={{\n")
+            for addr,data in records:
+                f.write("{"+addr+"u,"+str(len(data)//2)+",{"+",".join(map(str,bytes.fromhex(data)))+"}},\n")
+            f.write("};\n")
         if prefix=="RAMBO":
             for fn in ("amDongleUserInfoEx","amDongleIsDevelop"):
                 f.write(f"#define RAMBO_{fn} {hooks[fn]}u\n")

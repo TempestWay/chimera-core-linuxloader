@@ -184,6 +184,15 @@ static int mapElf(void) {
   boot.crc = crc32(image + 10, 0x4000);
   if (boot.crc != profile || !dyn || len > 4096)
     return 0;
+  if(shooter && shooter<=HOTD4SP && !testBoot){
+    const struct StartupRecord *records=shooter==LGJ?LGJ_startup:shooter==LGJSP?LGJSP_startup:HOTD4SP_startup;
+    U count=shooter==HOTD4SP?2:1;
+    for(U j=0;j<count;j++){
+      U offset=records[j].addr-BASE,size=records[j].size;
+      if(size>sizeof records[j].data || offset>sizeof image-size)return 0;
+      memcpy(image+offset,records[j].data,size);
+    }
+  }
   if(rambo){
     // libstdc++ copy relocations for this exact i386 build.
     put(0x8427c60,0x3ffffffc);
