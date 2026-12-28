@@ -277,6 +277,11 @@ static void step(void) {
       return;
     }
   }
+  if(shooter==VF5){
+    for(U j=0;j<sizeof vfOffline/sizeof *vfOffline;j++)if(ip==vfOffline[j]){
+      r[0]=0;boot.pc=pop();return;
+    }
+  }
   // Rev A desktop cabinet, as in LinuxLoader's skipOutrunCabinetCheck.
   // Digital steering has neither motor feedback nor a moving seat.
   if(shooter==OR2 && !testBoot && (ip==0x08103eaa || ip==0x08105d88)){

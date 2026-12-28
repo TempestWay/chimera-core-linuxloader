@@ -194,9 +194,9 @@ static int mapElf(void) {
   boot.crc = crc32(image + 10, 0x4000);
   if (boot.crc != profile || !dyn || len > 4096)
     return 0;
-  if(shooter && shooter<=HOTD4SP && !testBoot){
-    const struct StartupRecord *records=shooter==LGJ?LGJ_startup:shooter==LGJSP?LGJSP_startup:HOTD4SP_startup;
-    U count=shooter==HOTD4SP?2:1;
+  if(shooter==VF5 || (shooter && shooter<=HOTD4SP && !testBoot)){
+    const struct StartupRecord *records=shooter==VF5?VF5_startup:shooter==LGJ?LGJ_startup:shooter==LGJSP?LGJSP_startup:HOTD4SP_startup;
+    U count=shooter==VF5?sizeof VF5_startup/sizeof *records:shooter==HOTD4SP?2:1;
     for(U j=0;j<count;j++){
       U offset=records[j].addr-BASE,size=records[j].size;
       if(size>sizeof records[j].data || offset>sizeof image-size)return 0;

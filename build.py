@@ -58,12 +58,19 @@ with (out/"profile.h").open("a") as f:
         for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
             f.write(f"#define {prefix}_{fn} {hooks[fn]}u\n")
 
-        if prefix in ("LGJ","LGJSP","HOTD4SP"):
+        if prefix=="VF5":
+            # Only the SBLM offline cabinet entries. Disk aliases belong to the VFS.
+            stubs=re.findall(r'detourFunction\((0x[0-9a-fA-F]+), stubRetZero\)',patch)
+            if len(stubs)!=5:raise ValueError("Unexpected SBLM offline callbacks")
+            f.write("static const unsigned vfOffline[]={"+",".join(stubs)+"};\n")
+        if prefix in ("LGJ","LGJSP","HOTD4SP","VF5"):
             # Include only the pinned loader's per-revision startup records.
             # Its window and driver fixes belong to the GL bridge instead.
             initial=patch.split("// Fixes",1)[0]
             records=re.findall(r'(?m)^\s*patchMemoryFromString\((0x[0-9a-fA-F]+),\s*"([0-9a-fA-F]+)"\)',initial)
-            sizes={"LGJ":[2],"LGJSP":[6],"HOTD4SP":[2,1]}[prefix]
+            sizes={"LGJ":[2],"LGJSP":[6],"HOTD4SP":[2,1],"VF5":[5,1,5,4,4]}[prefix]
+            if prefix=="VF5":
+                records=[(addr,data) for addr,data in re.findall(r'patchMemoryFromString\((0x[0-9a-fA-F]+),\s*"([0-9a-fA-F]+)"\)',patch) if 0x80a3500<=int(addr,16)<0x80a3800]
             if [len(bytes.fromhex(data)) for addr,data in records]!=sizes:
                 raise ValueError("Unexpected startup profile for "+game_id)
             f.write(f"static const struct StartupRecord {prefix}_startup[]={{\n")

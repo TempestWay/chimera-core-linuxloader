@@ -1528,6 +1528,12 @@ static int runtime(const char *name) {
       } else
         part = part * 10 + v - '0';
     }
+  } else if(shooter==VF5 && IS("__h_errno_location")){
+    result=CAB_SYS+0x810;
+  } else if(shooter==VF5 && (IS("gethostbyname") || IS("gethostbyname_r"))){
+    // Cabinet is disconnected. Do not consult host DNS.
+    put(CAB_SYS+0x810,1);
+    if(IS("gethostbyname_r")){put(boot.args[4],0);put(get(sp+24),1);}
   } else if (IS("socket")) {
     static U fd = 200;
     result = fd++;
