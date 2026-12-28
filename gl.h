@@ -156,6 +156,7 @@ static void restoreColor(void){
   gpu(997,0,0,0,0,0);
   loadRects(drawable);
 }
+static U texUnit,ghostClients,ghostReady,ghostEnabled;
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
@@ -194,7 +195,7 @@ static int glSpan(U ptr,U n){
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
 #define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS) && !testBoot))
-static U texUnit,ghostClients,ghostReady,ghostEnabled;
+
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
 static void syncGhostArrays(void){
