@@ -277,6 +277,7 @@ static void step(void) {
       return;
     }
   }
+  if(shooter==VF5FS && ip==FS_OFFLINE){boot.pc=pop();return;}
   if(shooter==VF5){
     for(U j=0;j<sizeof vfOffline/sizeof *vfOffline;j++)if(ip==vfOffline[j]){
       r[0]=0;boot.pc=pop();return;
