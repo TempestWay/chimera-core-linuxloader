@@ -160,6 +160,14 @@ static int fileIO(const char *name, U *result, U guestSp) {
   File *f=&handles[j];
   if(same(name,"fclose") || same(name,"close"))
     f->id=0;
+  else if ((shooter==LGJ || shooter==LGJSP) && same(name,"fwrite") && f->id<=MAX_ENTRIES){
+    // A compiled shader cache write is redundant only if it matches the ZIP.
+    const Entry *e=entries+f->id-1;
+    if(!pos && n==1 && b==e->size && glSpan(a,b) && crc32(address(a),b)==e->crc){
+      f->pos=b;
+      *result=1;
+    }else *result=0;
+  }
   else if (f->id==MAX_ENTRIES+4 && (same(name,"fwrite")||same(name,"write")))
     *result=n;
   else if (f->id==MAX_ENTRIES+4 && same(name,"fsync"))

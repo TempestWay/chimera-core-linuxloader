@@ -62,8 +62,8 @@ static void put(U, U);
 #include "board.h"
 static int same(const char *, const char *);
 #include "archive.h"
-#include "vfs.h"
 static U crc32(const B *,U);
+#include "vfs.h"
 static void initBoard(void) {
   // Reproducible power-on state, independent of previous sessions.
   memset(nv,0,sizeof nv);
