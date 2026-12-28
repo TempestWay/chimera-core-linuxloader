@@ -160,6 +160,21 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
+  if(shooter==VF5FS && boot.frames>=1998 && boot.frames<=2003 && activeFbo==5 && op==854){
+    static const char *samples[]={
+      "!!ARBfp1.0\nMOV result.color,{1,0,0,1};\nEND",
+      "!!ARBfp1.0\nTEX result.color, fragment.texcoord[0], texture[0], 2D;\nEND",
+      "!!ARBfp1.0\nMOV result.color,fragment.texcoord[1];\nEND",
+      "!!ARBfp1.0\nTEX result.color,fragment.texcoord[0],texture[2],1D;\nEND",
+      "!!ARBfp1.0\nMOV result.color,fragment.texcoord[0];\nEND",
+      "!!ARBfp1.0\nTEX result.color,fragment.texcoord[0],texture[1],2D;\nEND"
+    };
+    const char *s=samples[boot.frames-1998];U n=0;
+    while(s[n])n++;
+    struct {U target,fmt,len;const char *src;} prog={0x8804,0x8875,n,s};
+    gpu(1267,(uint64_t)&prog,0,0,0,0);
+    boot.glErr|=gpu(188,0,0,0,0,0);
+  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
@@ -480,14 +495,6 @@ static int graphics(const char *name, U *result) {
     U stride=tex.v[5]==0x190a && tex.v[6]==0x1406?8:16;
     if(width>16384 || (p && !glSpan(p,width*stride)))return 0;
     tex.pixels=p?address(p):0;
-    if(shooter==VF5FS && p && stride==8 && tex.v[2]==0x881f){
-      static U rgba[16384*4];
-      for(U i=0;i<width;i++){
-        rgba[4*i]=rgba[4*i+1]=rgba[4*i+2]=get(p+8*i);
-        rgba[4*i+3]=get(p+8*i+4);
-      }
-      tex.v[2]=0x881a;tex.v[5]=0x1908;tex.pixels=(B*)rgba;
-    }
     checkedGL(537,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
   }
   if((shooter==VF5 || shooter==VF5FS) && same(name,"glCompressedTexSubImage2D")){
