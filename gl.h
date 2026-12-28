@@ -476,7 +476,9 @@ static int graphics(const char *name, U *result) {
     struct {U v[7];B *pixels;} tex;
     for(U i=0;i<7;i++)tex.v[i]=get(sp+4+4*i);
     U width=tex.v[3],p=get(sp+32);
-    if(width>16384 || (p && !glSpan(p,width*16)))return 0;
+    // SBXX supplies a stack-backed GL_LUMINANCE_ALPHA table of float pairs.
+    U stride=tex.v[5]==0x190a && tex.v[6]==0x1406?8:16;
+    if(width>16384 || (p && !glSpan(p,width*stride)))return 0;
     tex.pixels=p?address(p):0;
     checkedGL(537,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
   }
