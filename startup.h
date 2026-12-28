@@ -508,7 +508,28 @@ static void step(void) {
           fp[top] = __builtin_fabs(fp[top]);
         else if (m == 0xe0)
           fp[top] = -fp[top];
-        else if (m == 0xfc) {
+        else if (m == 0xfd) {
+          // FSCALE truncates ST(1) regardless of the guest rounding mode.
+          double e=fp[(top+1)&7];
+          if(e!=e)fp[top]=e;
+          else{
+            int scale=e>2100?2100:e< -2100?-2100:(int)e;
+            while(scale>1023){fp[top]*=0x1p1023;scale-=1023;}
+            while(scale< -1022){fp[top]*=0x1p-1022;scale+=1022;}
+            Real factor={.u={0,(U)(scale+1023)<<20}};
+            fp[top]*=factor.d;
+          }
+        }else if(m==0xf0){
+          fp[top]=exponential(fp[top]*0.6931471805599453)-1;
+        }else if(m==0xf1 || m==0xf9){
+          U next=(top+1)&7;
+          fp[next]*=logarithm(fp[top]+(m==0xf9))/0.6931471805599453;
+          top=next;
+        }else if(m>=0xe9 && m<=0xed){
+          static const double constants[]={3.321928094887362,1.4426950408889634,
+            3.141592653589793,0.3010299956639812,0.6931471805599453};
+          top=(top-1)&7;fp[top]=constants[m-0xe9];
+        }else if (m == 0xfc) {
           fp[top]=roundX87(fp[top],cw);
           boot.rounds++;
         } else if (m == 0xfa)
