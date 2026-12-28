@@ -29,9 +29,10 @@ static int prefix(const char *a, const char *b) {
 #include "ghost.h"
 #include "ride.h"
 static void cabinetMode(U count,U list){
-  U mode=0xacd6000,w=VIDEO_W;
+  U mode=0xacd6000,w=shooter==LGJSP?2048:shooter==HOTD4SP?2560:VIDEO_W;
+  U total=w>1360?w+320:1792;
   put(count,1);put(list,mode+64);put(mode+64,mode);
-  put(mode,85500);put(mode+4,w|((w+64)<<16));put(mode+8,(w+176)|(1792<<16));
+  put(mode,shooter?(total*795*60+999)/1000:85500);put(mode+4,w|((w+64)<<16));put(mode+8,(w+176)|(total<<16));
   put(mode+12,768<<16);put(mode+16,771|(778<<16));put(mode+20,795);
 }
 static int runtime(const char *name) {

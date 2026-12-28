@@ -354,6 +354,22 @@ static int graphics(const char *name, U *result) {
     }
     sp=old;return ok&&!boot.error;
   }
+  if(shooter && shooter<=LGJSP){
+    static const struct {const char *alias,*base;} extensions[]={
+      {"glBlendColorEXT","glBlendColor"},{"glBlendEquationEXT","glBlendEquation"},
+      {"glBlendEquationSeparateEXT","glBlendEquationSeparate"},{"glBlendFuncSeparateEXT","glBlendFuncSeparate"},
+      {"glCompressedTexImage2DARB","glCompressedTexImage2D"},
+      {"glGenQueriesARB","glGenQueries"},{"glDeleteQueriesARB","glDeleteQueries"},
+      {"glBeginQueryARB","glBeginQuery"},{"glEndQueryARB","glEndQuery"},
+      {"glGetQueryObjectuivARB","glGetQueryObjectuiv"}
+    };
+    for(U j=0;j<sizeof extensions/sizeof *extensions;j++)
+      if(same(name,extensions[j].alias)){name=extensions[j].base;break;}
+    if(same(name,"glDrawRangeElements")){
+      U prev=sp;sp-=32;put(sp+4,a);put(sp+8,boot.args[3]);put(sp+12,boot.args[4]);put(sp+16,get(prev+24));
+      int ok=graphics("glDrawElements",result);sp=prev;return ok;
+    }
+  }
   if(ghost && same(name,"glPointParameterfARB"))name="glPointParameterf";
   if(same(name,"glActiveTextureARB"))name="glActiveTexture";
   if(same(name,"glSecondaryColor3fvEXT"))name="glSecondaryColor3fv";
@@ -861,6 +877,7 @@ arraysAndDraw:
       len = 64;
     else {
       if (same(name, "glGenQueries"))code=183;
+      if (same(name, "glDeleteQueries"))code=155;
       if (same(name, "glGenTextures"))
         code = 186;
       if (same(name, "glGenFramebuffersEXT"))
