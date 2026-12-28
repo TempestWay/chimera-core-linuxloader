@@ -81,7 +81,33 @@ static int runtime(const char *name) {
   else if(shooter && (IS("btowc")||IS("wctob")))result=a<128?a:~0u;
   else if(shooter && IS("towlower"))result=a>='A'&&a<='Z'?a+32:a;
   else if(shooter && IS("towupper"))result=a>='a'&&a<='z'?a-32:a;
-  else if(shooter && IS("wcslen")){
+  else if(shooter && IS("wctype")){
+    const char *classes[]={"upper","lower","alpha","digit","xdigit","space",
+                           "print","graph","blank","cntrl","punct","alnum"};
+    for(U i=0;i<12;i++)if(pathIs(a,classes[i])){result=1u<<(i^24);break;}
+  }else if(shooter && IS("iswctype")){
+    U upper=a>='A'&&a<='Z',lower=a>='a'&&a<='z',alpha=upper||lower;
+    U digit=a>='0'&&a<='9',alnum=alpha||digit,graph=a>32&&a<127;
+    U flags=upper|(lower<<1)|(alpha<<2)|(digit<<3)|
+      ((digit||((a|32)>='a'&&(a|32)<='f'))<<4)|((a==32||(a>=9&&a<=13))<<5)|
+      ((a>=32&&a<127)<<6)|(graph<<7)|((a==9||a==32)<<8)|((a<32||a==127)<<9)|
+      ((graph&&!alnum)<<10)|(alnum<<11);
+    result=b&__builtin_bswap32(flags);
+  }else if(shooter && (IS("wmemcpy")||IS("wmemmove")||IS("wmemset"))){
+    if(n>0x3fffffff || !glSpan(a,n*4) || (!IS("wmemset")&&!glSpan(b,n*4)))return 0;
+    result=a;
+    if(IS("wmemset")){for(U i=0;i<n;i++)put(a+4*i,b);}
+    else if(a>b){while(n){n--;put(a+4*n,get(b+4*n));}}
+    else for(U i=0;i<n;i++)put(a+4*i,get(b+4*i));
+  }else if(shooter && IS("wmemchr")){
+    for(U i=0;i<n && !boot.error;i++)if(get(a+4*i)==b){result=a+4*i;break;}
+  }else if(shooter && (IS("wmemcmp")||IS("wcscoll"))){
+    for(U i=0;!boot.error && (IS("wcscoll")||i<n);i++){
+      int x=get(a+i*4),y=get(b+i*4);
+      if(x!=y){result=x<y?-1:1;break;}
+      if(!x && IS("wcscoll"))break;
+    }
+  }else if(shooter && IS("wcslen")){
     while(!boot.error && get(a+4*result))result++;
   }else if(shooter && IS("mbrtowc")){
     if(b){
@@ -701,10 +727,12 @@ static int runtime(const char *name) {
   } else if (fileIO(name, &result)) {
     if(IS("lseek64"))r[2]=result==~0u?~0u:0;
   } else if(gunGame && IS("__xstat")){
-    if(boot.missed<48)memcpy(boot.missing[boot.missed++],boot.path,95);
+    if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
+      memcpy(boot.missing[boot.missed++],boot.path,95);
     put((ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800),2);result=~0u;
   } else if(gunGame && (IS("fopen") || IS("open") || IS("fopen64"))){
-    if(boot.missed<48)memcpy(boot.missing[boot.missed++],boot.path,95);
+    if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
+      memcpy(boot.missing[boot.missed++],boot.path,95);
     put((ghost?0xaec0800:rambo||shooter?0xacd0800:0xa7d0800),2);
     result=IS("open")?~0u:0;
   } else if (IS("fopen") || IS("open") ||
