@@ -282,7 +282,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     }
     f->pos+=used;
   }
-  else if (same(name, "ftell"))
+  else if (same(name, "ftell") || (shooter==VF5FS && same(name,"ftello64")))
     *result = pos;
   else if (same(name, "feof"))
     *result = pos >= f->size;
@@ -297,6 +297,11 @@ static int fileIO(const char *name, U *result, U guestSp) {
     uint64_t target=(base==2?f->size:base==1?pos:0)+delta;
     if(base>2 || target>(wide?0xffffffffull:0x7fffffffull))*result=~0u;
     else *result=f->pos=(U)target;
+  }else if(shooter==VF5FS && same(name,"fseeko64")){
+    U base=boot.args[3];
+    uint64_t off=(base==2?f->size:base==1?pos:0)+(b|((uint64_t)n<<32));
+    if(base>2 || off>f->size)*result=~0u;
+    else{f->pos=(U)off;*result=0;}
   }else if (same(name, "fseek")) {
     U off = (n == 2 ? f->size : n == 1 ? pos : 0) + b;
     if (off > f->size)

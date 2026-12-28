@@ -606,7 +606,7 @@ static int runtime(const char *name) {
            IS("glutKeyboardUpFunc") || IS("glutSpecialFunc") ||
            IS("glutSpecialUpFunc") || IS("glutMouseFunc") ||
            IS("glutMotionFunc") || IS("glutJoystickFunc")) {
-  } else if (IS("malloc") || IS("realloc") || IS("_Znaj") || IS("calloc")) {
+  } else if (IS("malloc") || IS("realloc") || IS("_Znaj") || (shooter==VF5FS && IS("_ZnwjRKSt9nothrow_t")) || IS("calloc")) {
     U len = IS("calloc") ? a * b : IS("realloc") ? b : a;
     if(IS("calloc") && b && len/b!=a){boot.error=1;return 1;}
     result=allocateBlock(len);
@@ -618,7 +618,7 @@ static int runtime(const char *name) {
       memcpy(address(result),address(a),len<prev?len:prev);
       releaseBlock(a);
     }
-  } else if (IS("free") || IS("_ZdlPv") || IS("_ZdaPv") ||
+  } else if (IS("free") || IS("_ZdlPv") || (shooter==VF5FS && IS("_ZdlPvRKSt9nothrow_t")) || IS("_ZdaPv") ||
              IS("_ZNSt24__default_alloc_templateILb1ELi0EE10deallocateEPvj")) {
     releaseBlock(a);
   }else if(gunGame && IS("sem_open")){
@@ -1168,7 +1168,7 @@ static int runtime(const char *name) {
            IS("_ZNSs6appendERKSsjj"));
     result = a;
   } else if (fileIO(name, &result, sp)) {
-    if(IS("lseek64"))r[2]=result==~0u?~0u:0;
+    if(IS("lseek64") || (shooter==VF5FS && IS("ftello64")))r[2]=result==~0u?~0u:0;
   } else if(gunGame && (IS("__xstat") || (PAD_GAME && IS("__xstat64")))){
     if(boot.missed<48 && (!shooter || !boot.missed || !same(boot.missing[boot.missed-1],boot.path)))
       memcpy(boot.missing[boot.missed++],boot.path,95);
