@@ -116,7 +116,16 @@ static int runtime(const char *name) {
   if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
   if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(shooter==VF5 && IS("__fxstat")){
+  if(shooter==VF5 && IS("mallinfo")){
+    // The i386 caller supplies storage for ten 32-bit counters.
+    if(!glSpan(a,40))return 0;
+    U arena=heap-0xb500000,freeBytes=0,freeCount=0;
+    for(U i=0;i<blockCount;i++)if(!blocks[i].used){
+      freeBytes+=blocks[i].capacity;freeCount++;
+    }
+    memset(address(a),0,40);put(a,arena);put(a+4,freeCount);
+    put(a+28,arena-freeBytes);put(a+32,freeBytes);result=a;
+  }else if(shooter==VF5 && IS("__fxstat")){
     if(b<100 || b>=100+FILE_COUNT || !handles[b-100].id)result=~0u;
     else{
       if(!glSpan(n,88))return 0;
@@ -1578,7 +1587,7 @@ static int runtime(const char *name) {
     return 0;
   r[0] = result;
   ip = pop();
-  if(shooter==VF5 && IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv"))sp+=4;
+  if(shooter==VF5 && (IS("mallinfo") || IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")))sp+=4;
   if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv")))sp+=4;
   return 1;
 }
