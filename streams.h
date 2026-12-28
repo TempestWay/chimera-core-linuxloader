@@ -64,7 +64,10 @@ static int streamIO(const char *name,U *result){
       put(0x84e7978,144);
       put(0x84e7a34,0x84e7984);put(0x84e7a38,0x84e7998);
     }
-    if(shooter==VF5FS)put(a+12,0x1002);
+    if(shooter==VF5FS){
+      put(a+12,0x1002);
+      if(prefix(name,"_ZNSt9basic_ios"))put(a+120,b);
+    }
     put(a+20,0);return 1;
   }
   if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSt8ios_baseD2Ev")){
@@ -231,11 +234,52 @@ static int streamIO(const char *name,U *result){
     put(self+24,0);put(self+28,0);put(self+32,0);put(self+44,p);
     put(s->ios+20,0);return 1;
   }
+  if(shooter==VF5FS && s->self!=self && prefix(name,"_ZNSi") && glSpan(a,8) && glSpan(get(a)-12,4)){
+    U delta=get(get(a)-12),ios=a+delta;
+    if(delta<8 || delta>512 || !glSpan(ios,124))return 0;
+    U buf=get(ios+120);
+    if(!glSpan(buf,16))return 0;
+    U first=get(buf+4),p=get(buf+8),end=get(buf+12);
+    if(first>p || p>end || !glSpan(first,end-first))return 0;
+    *s=(InputStream){self,ios,first,end-first,p-first};
+  }
   if(s->self!=self)return 0;
   *result=a;
   if(file||string){
     if(file)releaseBlock(s->data);
     s->self=0;return 1;
+  }
+  if(shooter==VF5FS){
+    if(same(name,"_ZNSi3getERc") || same(name,"_ZNSi4peekEv")){
+      int peek=same(name,"_ZNSi4peekEv");
+      put(a+4,0);
+      if(s->pos>=s->size){
+        put(s->ios+20,get(s->ios+20)|(peek?2:6));
+        if(peek)*result=~0u;
+      }else if(peek)*result=*address(s->data+s->pos);
+      else{
+        if(!glSpan(b,1))return 0;
+        *address(b)=*address(s->data+s->pos++);put(a+4,1);
+        if(get(a)==0x8bb26fc)put(a+16,s->data+s->pos);
+      }
+      return 1;
+    }
+    if(same(name,"_ZNSi3getEPcic")){
+      if(!n || n>1048576 || !glSpan(b,n))return 0;
+      U start=s->pos;
+      while(s->pos<s->size && s->pos-start<n-1 && *address(s->data+s->pos)!=(B)boot.args[3])s->pos++;
+      U count=s->pos-start;
+      if(count)memcpy(address(b),address(s->data+start),count);
+      *address(b+count)=0;put(a+4,count);
+      put(s->ios+20,(s->pos==s->size?2:0)|(count?0:4));return 1;
+    }
+    if(same(name,"_ZNSi5seekgExSt12_Ios_Seekdir")){
+      U dir=boot.args[3];
+      uint64_t target=(dir==2?s->size:dir==1?s->pos:0)+(b|((uint64_t)n<<32));
+      if(dir>2 || target>s->size)put(s->ios+20,4);
+      else{s->pos=(U)target;put(s->ios+20,0);}
+      return 1;
+    }
   }
   if(same(name,"_ZNSi5seekgElSt12_Ios_Seekdir")){
     int64_t pos=(int64_t)(n==2?s->size:n==1?s->pos:0)+(int)b;
@@ -244,7 +288,7 @@ static int streamIO(const char *name,U *result){
     return 1;
   }
   if(same(name,"_ZNSi5tellgEv")){
-    put(a,s->pos);put(a+4,0);put(a+8,0);return 1;
+    put(a,s->pos);put(a+4,0);put(a+8,0);if(shooter==VF5FS)put(a+12,0);return 1;
   }
   if(same(name,"_ZNSi4readEPci")){
     U take=n<s->size-s->pos?n:s->size-s->pos;
@@ -270,7 +314,7 @@ static int streamIO(const char *name,U *result){
     put(s->ios+20,s->pos==first?6:s->pos==s->size?2:0);
     return 1;
   }
-  if(shooter==VF5 && same(name,"_ZNSi7getlineEPcic")){
+  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSi7getlineEPcic")){
     U start=s->pos;
     if(!n || n>1048576 || !glSpan(b,n))return 0;
     while(s->pos<s->size && s->pos-start<n-1 && *address(s->data+s->pos)!=(B)boot.args[3])s->pos++;
