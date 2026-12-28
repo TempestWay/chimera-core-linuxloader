@@ -970,11 +970,24 @@ static int runtime(const char *name) {
     struct {
       U x, y, w, h, format, type;
       U *ptr;
-    } read = {0, 0, VIDEO_W, VIDEO_H, 0x80e1, 0x1401, raw};
+    } read = {0, 0, SURFACE_W, VIDEO_H, 0x80e1, 0x1401, raw};
     gpu(217, (uint64_t)&read, 0, 0, 0, 0);
+    U origin=0;
+    if(SURFACE_W>VIDEO_W){
+      // Preserve both halves for LoadState. Show the other projector when
+      // the first is blank, including during the start-up diagnostics.
+      U variation[2]={0,0};
+      for(U side=0;side<2;side++){
+        U base=side*VIDEO_W;
+        for(U y=0;y<VIDEO_H && !variation[side];y++)
+          for(U x=0;x<VIDEO_W;x++)
+            if((raw[base+y*SURFACE_W+x]^raw[base])&0xffffff){variation[side]=1;break;}
+      }
+      if(!variation[0] && variation[1])origin=VIDEO_W;
+    }
     for (U y = 0; y < VIDEO_H; y++)
       for (U x = 0; x < VIDEO_W; x++)
-        pixels[y * VIDEO_W + x] = raw[(VIDEO_H-1 - y) * VIDEO_W + x] | 0xff000000;
+        pixels[y * VIDEO_W + x] = raw[(VIDEO_H-1 - y) * SURFACE_W + origin + x] | 0xff000000;
     if(IS("glXSwapBuffers"))yielded=2;
     boot.swaps++;
     if(ghost)ghostSwapped=1;

@@ -40,7 +40,9 @@ static int aim[2];
 static U pixels[1360 * 768], keys;
 static int yielded, testEnded,ghostSwapped;
 static U frameStartSteps, framePolls, polling;
-static U raw[1360 * 768];
+// The Special cabinet draws both 1024-wide screens in one GLX window.
+#define SURFACE_W (shooter==LGJSP && !testBoot ? 2048u : VIDEO_W)
+static U raw[2048 * 768];
 static short audioOut[1600];
 static struct {
   U crc, segments, entry, imports, main, init, pc, steps, error, frames,

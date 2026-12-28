@@ -35,8 +35,8 @@ static RectState rects[3];
 static U restoreFB,restoreTexture;
 static int makeScreen(void){
   drawable=1;
-  rects[1]=(RectState){{0,0,VIDEO_W,VIDEO_H},{0,0,VIDEO_W,VIDEO_H},0};
-  if(!makeTarget(&screen,VIDEO_W,VIDEO_H))return 0;
+  rects[1]=(RectState){{0,0,SURFACE_W,VIDEO_H},{0,0,SURFACE_W,VIDEO_H},0};
+  if(!makeTarget(&screen,SURFACE_W,VIDEO_H))return 0;
   struct {U n;U *out;} gen={1,&restoreFB};
   gpu(182,(uint64_t)&gen,0,0,0,0);
   gen.out=&restoreTexture;
@@ -141,14 +141,14 @@ static void restoreColor(void){
   if(gunGame && boot.textureUpdates)restorePatches();
   U tex[]={0xde1,restoreTexture};
   gpu(113,(uint64_t)tex,0,0,0,0);
-  struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,VIDEO_W,VIDEO_H,0,0x80e1,0x1401},raw};
+  struct {U v[8];U *pixels;} upload={{0xde1,0,0x8058,SURFACE_W,VIDEO_H,0,0x80e1,0x1401},raw};
   gpu(227,(uint64_t)&upload,0,0,0,0);
   U rb[]={0x8ca8,restoreFB},db[]={0x8ca9,screen};
   gpu(109,(uint64_t)rb,0,0,0,0);
   gpu(109,(uint64_t)db,0,0,0,0);
   U attach[]={0x8ca8,0x8ce0,0xde1,restoreTexture,0};
   gpu(178,(uint64_t)attach,0,0,0,0);
-  U blit[]={0,0,VIDEO_W,VIDEO_H,0,0,VIDEO_W,VIDEO_H,0x4000,0x2600};
+  U blit[]={0,0,SURFACE_W,VIDEO_H,0,0,SURFACE_W,VIDEO_H,0x4000,0x2600};
   gpu(120,(uint64_t)blit,0,0,0,0);
   U back[]={0x8d40,activeFbo};
   gpu(109,(uint64_t)back,0,0,0,0);
