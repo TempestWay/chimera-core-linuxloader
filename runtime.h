@@ -351,7 +351,17 @@ static int runtime(const char *name) {
         *address(result+528+i*2)=v;*address(result+529+i*2)=v>>8;
       }
     }
-  }else if(shooter && IS("strerror")){
+  }else if(shooter==VF5FS && IS("readlink")){
+    result=~0u;
+    if(pathIs(a,"/proc/self/exe") && n){
+      U len=n<15?n:15;
+      if(!glSpan(b,len))return 0;
+      memcpy(address(b),"/home/disk0/vf5",len);result=len;
+    }
+  }else if(shooter==VF5FS && IS("strerror_r")){
+    result=CAB_SYS+0x7080;memcpy(address(result),"Guest I/O error",16);
+  }else if(shooter==VF5FS && (IS("rmdir") || IS("rename") || IS("creat64")))result=~0u;
+  else if(shooter && IS("strerror")){
     result=(CAB_SYS+0x7080);memcpy(address(result),"Guest I/O error",16);
   }else if(shooter && IS("memchr")){
     for(U i=0;i<n;i++){
@@ -563,7 +573,7 @@ static int runtime(const char *name) {
     // Guest affinity has no effect on the single host interpreter.
   }else if(rambo && IS("clock")){
     result=(U)((uint64_t)boot.frames*1000000/60)+(boot.steps-frameStartSteps)/3001;
-  }else if ((IS("usleep") || (shooter && IS("sched_yield")) || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
+  }else if ((IS("usleep") || (shooter && (IS("sched_yield") || (shooter==VF5FS && IS("pthread_yield")))) || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
     r[0] = 0;
     ip = pop();
     tasks[current].wake=boot.frames+1+(IS("usleep")?(U)((uint64_t)a*60/1000000):0);
@@ -730,7 +740,7 @@ static int runtime(const char *name) {
       pathIs(b,"sndoutputExec")?0xffffff54:pathIs(b,"sndoutputDestroy")?0xffffff58:guestSoundSymbol(b);
   } else if (IS("setenv") ||
              IS("getenv") || IS("dlopen") || IS("iopl") || IS("usleep") ||
-             IS("kswap_collect") || IS("sched_yield") || IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
+             IS("kswap_collect") || (IS("sched_yield") || (shooter==VF5FS && IS("pthread_yield"))) || IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
              IS("pthread_mutex_lock") || IS("pthread_mutex_unlock") ||
              IS("pthread_mutex_destroy") || IS("pthread_mutexattr_init") ||
              IS("pthread_mutexattr_settype") ||

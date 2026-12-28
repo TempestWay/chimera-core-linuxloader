@@ -63,10 +63,17 @@ static int fileIO(const char *name, U *result, U guestSp) {
   // Directory cursors traverse only the original mounted ZIP.
   static struct {char prefix[128];U pos,len;} dirs[8];
   int dir=(rambo||shooter) && same(name,"opendir");
-  if((rambo||shooter) && (same(name,"readdir")||same(name,"closedir"))){
+  int wideDir=shooter==VF5FS && same(name,"readdir64_r");
+  if((rambo||shooter) && (same(name,"readdir")||same(name,"closedir")||wideDir||
+      (shooter==VF5FS && same(name,"rewinddir")))){
     U k=a-210;
     if(k>=8 || !dirs[k].len)return 0;
     if(same(name,"closedir")){dirs[k].len=0;return 1;}
+    if(same(name,"rewinddir")){dirs[k].pos=0;return 1;}
+    if(wideDir){
+      if(!glSpan(n,4))return 0;
+      put(n,0);*result=0;
+    }
     while(dirs[k].pos<entryCount){
       U idx=dirs[k].pos++,j=0;
       const char *p=entries[idx].path;
@@ -75,6 +82,12 @@ static int fileIO(const char *name, U *result, U guestSp) {
       p+=j;j=0;
       while(p[j] && p[j]!='/')j++;
       if(p[j])continue;
+      if(wideDir){
+        U size=(j+27)&~7u;
+        if(!glSpan(b,size))return 0;
+        put(b,idx+1);put(b+4,0);put(b+8,idx+1);put(b+12,0);
+        put(b+16,size|(8u<<16));memcpy(address(b+19),p,j+1);put(n,b);break;
+      }
       U d=(CAB_SYS+0x7000)+k*288;
       put(d,idx+1);put(d+4,idx+1);put(d+8,((j+15)&~3u)|(8<<16));
       memcpy(address(d+11),p,j+1);*result=d;break;
