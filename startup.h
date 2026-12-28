@@ -497,6 +497,17 @@ static void step(void) {
           fp[top]=x-q*y;
           U low=__builtin_fabs(q)<0x1p52?((U)(int64_t)q&7):0;
           sw=(sw&~0x4700)|((low&1)<<9)|((low&2)<<13)|((low&4)<<6);
+        }else if(m==0xf2){
+          double x=fp[top];
+          if(__builtin_isfinite(x) && __builtin_fabs(x)>=0x1p63)sw|=0x400;
+          else{
+            if(__builtin_isfinite(x)){
+              while(__builtin_fabs(x)>1e9)
+                x-=__builtin_copysign(6.283185307179586*0x1p26,x)*(int64_t)(__builtin_fabs(x)/(6.283185307179586*0x1p26));
+              fp[top]=sine(x)/sine(x+1.5707963267948966);
+            }else fp[top]=__builtin_nan("");
+            top=(top-1)&7;fp[top]=1.0;sw&=~0x400;
+          }
         }else if(m==0xfb){
           double x=fp[top];
           fp[top]=sine(x);top=(top-1)&7;
