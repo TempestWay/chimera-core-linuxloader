@@ -53,6 +53,7 @@ static struct {
   U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8], simultaneousStreams;
   U missed,logCount;char missing[48][96],log[48][96];
   U tsc, timers, voiceReads, voiceStart, voiceEnd, playCount[3], mono[3], textureUpdates, attenFrames, maxAtten, mutedFrames, attenCalls, pitchCalls, pitchNonzero, volumeCalls;
+  U drawCount,drawTrace[16][10];
 } boot;
 
 static B *address(U);

@@ -160,7 +160,15 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(gunGame)return gpu(op,ptr,b,c,d,e);
+  if(shooter==LGJ || shooter==LGJSP){
+    if(op==170 || op==168 || op==854 || op==1267 || op==126 || op==267){
+      U *trace=boot.drawTrace[boot.drawCount++%16];
+      trace[0]=boot.frames;trace[1]=op;trace[2]=get(sp);trace[3]=activeFbo;
+      trace[4]=get(sp+4);trace[5]=get(sp+8);
+      memcpy(trace+6,rects[drawable].viewport,16);
+    }
+    if(boot.glErr || boot.swaps>30)return gpu(op,ptr,b,c,d,e);
+  }else if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
   if (op == 188 && pendingError) {
