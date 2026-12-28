@@ -70,7 +70,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if (path[0] == '.' && path[1] == '/') path += 2;
     if(gunGame && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
     char normalized[128];
-    if(rambo || shooter==LGJ || shooter==LGJSP){
+    if(rambo || shooter==LGJ || shooter==LGJSP || shooter==HOTD4SP){
       U j=0;
       for(U i=0;i<127 && path[i];i++){
         if(j && normalized[j-1]=='/'){
@@ -85,6 +85,12 @@ static int fileIO(const char *name, U *result, U guestSp) {
         normalized[j++]=path[i];
       }
       normalized[j]=0;path=normalized;
+    }
+    if(shooter && shooter!=HOTDEX){
+      const char root[]="/home/disk0/";
+      U i=0;
+      while(root[i] && root[i]==path[i])i++;
+      if(!root[i])path+=i;
     }
     if(dir){
       U k=0,j=0;

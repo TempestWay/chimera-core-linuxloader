@@ -144,7 +144,8 @@ static int runtime(const char *name) {
     // Expose the matching ZIP entry as a guest-owned program string.
     char path[136];U len=0;
     const char *src=boot.path;
-    if(src[0]=='.' && src[1]=='/')src+=2;
+    if(prefix(src,"/home/disk0/"))src+=12;
+    else if(src[0]=='.' && src[1]=='/')src+=2;
     else if(*src=='/')src++;
     while(len<127 && src[len]){path[len]=src[len];len++;}
     if(len<4 || len==127 || !same(src+len-3,".cg"))return 0;
@@ -216,8 +217,10 @@ static int runtime(const char *name) {
     if(!a || a>65536 || (a&(a-1)) || b>sizeof image-a)return 0;
     result=(allocateBlock(b+a)+a-1)&~(a-1);
   }else if(shooter && IS("getcwd")){
-    if(b<15)return 0;
-    memcpy(address(a),"/usr/lib/boot",14);result=a;
+    const char *dir=shooter==HOTDEX?"/usr/lib/boot":shooter==HOTD4SP?"/home/disk0/elf":"/home/disk0";
+    U len=1;while(dir[len-1])len++;
+    if(b<len || !glSpan(a,len))return 0;
+    memcpy(address(a),dir,len);result=a;
   }else if(shooter && IS("setlocale")){
     result=0xacd7000;put(result,67);
   }else if(shooter && IS("strdup")){
@@ -372,6 +375,12 @@ static int runtime(const char *name) {
     if (!get(a))
       return 0;
     put(a, get(a) - 1);
+  } else if((shooter==LGJ || shooter==LGJSP) && IS("getenv") &&
+            (pathIs(a,"TEA_DIR") || pathIs(a,"GLIBCPP_FORCE_NEW") || pathIs(a,"LD_LIBRARY_PATH"))){
+    const char *env=pathIs(a,"TEA_DIR")?"/home/disk0":pathIs(a,"GLIBCPP_FORCE_NEW")?"1":
+                    "/home/disk0/:/usr/local/ssound/final1.5/lib";
+    result=0xacd7500+(pathIs(a,"TEA_DIR")?0:pathIs(a,"GLIBCPP_FORCE_NEW")?64:128);
+    U i=0;do{*address(result+i)=env[i];}while(env[i++]);
   } else if (gunGame && IS("getenv") && pathIs(a,"__GL_SYNC_TO_VBLANK")){
     result=(ghost?0xaec3000:rambo||shooter?0xacd3000:0xa7d3000);
     put(result,'1');

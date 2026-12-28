@@ -254,7 +254,18 @@ static int startGame(void) {
   put(sp + 4, sp + 32);
   if(shooter){
     const char *exe=selectedElf()->path+(shooter>=HOTD4SP?4:0);
-    for(U i=0;i<19 && exe[i];i++)*address(sp+32+i)=exe[i];
+    if(shooter==HOTDEX){
+      for(U i=0;i<19 && exe[i];i++)*address(sp+32+i)=exe[i];
+    }else{
+      // xinit launches HOTD4 Special by absolute path. The Jungle rc
+      // scripts launch ./lgj_final or ./lgjsp_app from /home/disk0.
+      U dst=0xacd7400,i=0;
+      const char *dir=shooter==HOTD4SP?"/home/disk0/elf/":"./";
+      put(sp+4,dst);
+      while(dir[i]){*address(dst+i)=dir[i];i++;}
+      while(*exe)*address(dst+i++)=*exe++;
+      *address(dst+i)=0;
+    }
   }else if(ghost)memcpy(address(sp+32),"vsg",4);
   else if(rambo)memcpy(address(sp+32),"ramboM.elf",11);
   else if(gunGame)memcpy(address(sp+32),testBoot?"hod4testM.elf":"hod4M.elf",testBoot?14:10);
