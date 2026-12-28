@@ -58,6 +58,15 @@ static int runtime(const char *name) {
     put(boot.args[3],n==5?1:n==12?24:n==13?8:8);
   }else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
   else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/mwlogo"))mediaLogo=1;
+  else if(shooter==LGJSP && (IS("utime")||IS("unlink")||IS("remove")||IS("creat")) && pathIs(a,"/var/tmp/seatini")){
+    if(IS("utime"))result=seatInitialized?0:~0u;
+    else if(IS("creat")){
+      seatInitialized=1;
+      if(!fileIO("open",&result,sp))return 0;
+    }else{
+      result=seatInitialized?0:~0u;seatInitialized=0;
+    }
+  }
   else if(shooter && IS("XQueryPointer")){
     if(n)put(n,1);
     if(boot.args[3])put(boot.args[3],0);
@@ -548,7 +557,14 @@ static int runtime(const char *name) {
       return 1;
     }
   } else if (IS("pthread_cond_signal") || IS("pthread_cond_broadcast")) {
-    if(gunGame && current && mainWait==a){
+    // Jungle walks a linked list of events under the producer lock.
+    // Returning to a waiter inline can destroy the node being traversed.
+    if((shooter==LGJ || shooter==LGJSP) && mainWait!=a){
+      for(U i=1;i<=created;i++)if(tasks[i].wait==a){
+        tasks[i].wait=0;tasks[i].wake=boot.frames;
+        if(IS("pthread_cond_signal"))break;
+      }
+    }else if(gunGame && current && mainWait==a){
       completed[current]=a;
       if(IS("pthread_cond_broadcast"))for(U i=1;i<=created;i++)
         if(tasks[i].wait==a){tasks[i].wait=0;tasks[i].wake=boot.frames;}
@@ -557,7 +573,7 @@ static int runtime(const char *name) {
       switchTo(0);
       return 1;
     }
-    for (U i = 1; i <= created; i++)
+    else for (U i = 1; i <= created; i++)
       if (tasks[i].wait == a) {
         tasks[i].wait = 0;
         r[0] = 0;

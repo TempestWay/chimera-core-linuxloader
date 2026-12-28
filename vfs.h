@@ -4,7 +4,7 @@ enum { FILE_COUNT=96 };
 static File handles[FILE_COUNT];
 static int glSpan(U ptr,U n);
 // Cabinet flags are ephemeral guest files. Never invoke a host shell.
-static U rideInitialized,mediaLogo;
+static U rideInitialized,mediaLogo,seatInitialized;
 static int fileIO(const char *name, U *result, U guestSp) {
   U a = boot.args[0], b = boot.args[1], n = boot.args[2],
     handle = (same(name, "fread") || same(name,"fwrite")) ? boot.args[3] : a;
@@ -132,6 +132,10 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if(gunGame && same(path,"/var/tmp/warning")){
       if(!stat && (same(name,"open")?(b&64):*address(b)=='w'))warning=1;
       if(warning)id=MAX_ENTRIES+4;
+    }
+    if(shooter==LGJSP && same(path,"/var/tmp/seatini")){
+      if(!stat && (same(name,"open")?(b&64):*address(b)=='w'))seatInitialized=1;
+      if(seatInitialized)id=MAX_ENTRIES+4;
     }
     if(shooter && ((rideInitialized && same(path,"/var/tmp/atr_init")) ||
                    (mediaLogo && same(path,"/var/tmp/mwlogo"))))id=MAX_ENTRIES+4;
