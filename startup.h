@@ -590,6 +590,11 @@ static void step(void) {
       }
       U op2 = byte(), m = byte(), k = m >> 3 & 7, j = m & 7,
         a = m < 192 ? ea(m) : 0;
+      if(op2>=0x40 && op2<=0x4f){
+        U word=readop(m,a,16);
+        if(branch(op2))writeop(192+k,0,16,word);
+        break;
+      }
       if (op2 == 0xaf) {
         int product = (int16_t)r[k] * (int16_t)readop(m, a, 16);
         cf = of = product != (int16_t)product;
