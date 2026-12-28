@@ -574,6 +574,11 @@ static int runtime(const char *name) {
   }
   else if(IS("__cxa_guard_acquire"))result=!*address(a);
   else if(IS("__cxa_guard_release"))*address(a)=1;
+  else if(shooter && IS("__fixunssfdi")){
+    float value=fl(a);
+    uint64_t v=!(value>0)?0:value>=0x1p64f?~0ull:(uint64_t)value;
+    result=(U)v;r[2]=v>>32;
+  }
   else if(IS("__udivdi3")||IS("__umoddi3")||IS("__divdi3")){
     uint64_t x=a|((uint64_t)b<<32), y=n|((uint64_t)boot.args[3]<<32);
     if(!y)return 0;

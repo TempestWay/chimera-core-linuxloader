@@ -184,8 +184,30 @@ static void imported(U slot) {
   } else if (!runtime(boot.symbol))
     boot.error = 4;
 }
+// Both Jungle binaries repeatedly search lines while building their object
+// database. Keep the guest's inclusive final position and newline semantics.
+static int jungleLineSearch(void){
+  U needle=get(sp+4),line=get(sp+8);
+  if(!glSpan(needle,4096) || !glSpan(line,8192))return 0;
+  const B *key=address(needle),*text=address(line);
+  U len=0,end=0;
+  while(len<4096 && key[len] && key[len]!=10)len++;
+  while(end<4096 && text[end] && text[end]!=10)end++;
+  if(len==4096 || end==4096)return 0;
+  r[0]=~0u;
+  for(U i=0;i<=end;i++){
+    if(text[i]!=key[0])continue;
+    U j=0;
+    while(j<len && text[i+j]==key[j])j++;
+    if(j==len){r[0]=i;break;}
+  }
+  boot.pc=pop();
+  return 1;
+}
 static void step(void) {
   ip = boot.pc;
+  if(((ip==0x82cc52c && shooter==LGJ) || (ip==0x82eeb34 && shooter==LGJSP)) &&
+     jungleLineSearch())return;
   if(ip>=PROC_BASE){
     if(shooter==HOTDEX && ip==0xffffff48){
       sp+=16;psmPending=r[0]!=0;r[0]=0;boot.pc=pop();return;
