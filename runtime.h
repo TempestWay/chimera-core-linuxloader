@@ -573,6 +573,15 @@ static int runtime(const char *name) {
     // Guest affinity has no effect on the single host interpreter.
   }else if(rambo && IS("clock")){
     result=(U)((uint64_t)boot.frames*1000000/60)+(boot.steps-frameStartSteps)/3001;
+  }else if(shooter==VF5FS && IS("nanosleep")){
+    if(!glSpan(a,8))return 0;
+    U sec=get(a),ns=get(a+4);
+    if(sec>0x7fffffff || ns>=1000000000){put(CAB_SYS+0x800,22);result=~0u;}
+    else if(current){
+      uint64_t ticks=60ull*sec+(60ull*ns+999999999)/1000000000;
+      tasks[current].wake=boot.frames+(ticks>0x7fffffff?0x7fffffffu:(U)ticks);
+      r[0]=0;ip=pop();yieldWorker();return 1;
+    }else if(sec||ns)polling=1;
   }else if ((IS("usleep") || (shooter && (IS("sched_yield") || (shooter==VF5FS && IS("pthread_yield")))) || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
     r[0] = 0;
     ip = pop();
