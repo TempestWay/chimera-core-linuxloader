@@ -592,7 +592,8 @@ static int runtime(const char *name) {
     for(U i=0;i<16;i++){
       B ch=*address(a+i);
       if(ch>='0'&&ch<='9'){part=part*10+ch-'0';if(part>255)break;}
-      else if(ch=='.'||!ch){
+      else if(ch=='.'||!ch || (shooter==VF5 && ch<=32)){
+        if(ch<=32)ch=0;
         addr|=part<<shift;part=0;
         if(!ch){if(shift==24){put(b,addr);result=1;}break;}
         if(shift==24)break;
@@ -1553,7 +1554,7 @@ static int runtime(const char *name) {
       *address(p++) = i == 3 ? 0 : '.';
     }
   } else if (IS("system"))
-    result = ~0u;
+    result = shooter==VF5 && pathIs(a,"ifconfig eth0 | grep \"Mask\" > /dev/null")?0:~0u;
   else if (IS("getenv"))
     result = 0;
   else if ((IS("read") || IS("write") || IS("close") || IS("tcflush")) &&

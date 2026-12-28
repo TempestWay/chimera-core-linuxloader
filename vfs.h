@@ -16,9 +16,20 @@ static int fileIO(const char *name, U *result, U guestSp) {
     "121 dhcpcd-bin eth0\n","121\n",
     "default 192.168.32.1 0.0.0.0 UG 0 0 0 eth0\n",
     "eth0      Link encap:Ethernet\n          inet addr:192.168.32.200  Bcast:192.168.32.255  Mask:255.255.255.0\n",
-    "121\n","nameserver 192.168.32.1\n"
+    "121\n","nameserver 192.168.32.1\n",
+    "192.168.32.200\n","255.255.255.0\n","192.168.32.1\n",""
   };
   if(shooter==VF5 && same(name,"popen")){
+    // Return the output of the cabinet's fixed queries as plain data.
+    const char *fields[]={
+      "ifconfig eth0 | grep \"inet addr\" | awk '{print $2;}'| sed s#addr:##",
+      "ifconfig eth0 | grep \"Mask\" | awk '{print $4;}'| sed s#Mask:##",
+      "grep nameserver /etc/resolv.conf | awk 'NR==1{print $2;}'",
+      "grep nameserver /etc/resolv.conf | awk 'NR==2{print $2;}'"
+    };
+    for(U i=0;i<4;i++)if(pathIs(a,fields[i])){
+      report=9+i;offset=0;*result=197;return 1;
+    }
     const char *cmd[]={"pgrep -fl eth0","pgrep dhcpcd-bin","route","ifconfig eth0","busybox ps"};
     for(U i=0;i<5;i++)if(pathIs(a,cmd[i])){
       report=3+(i==4?0:i);offset=0;*result=197;return 1;
