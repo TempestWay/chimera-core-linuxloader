@@ -1225,6 +1225,18 @@ static int runtime(const char *name) {
       if (result || !*address(p + i))
         break;
     }
+  } else if(shooter==VF5FS && IS("modf")){
+    union {double d;uint64_t u;} x={read64(sp+4)},whole=x;
+    U exponent=(b>>20)&2047;
+    if(exponent<1023)whole.u&=1ull<<63;
+    else if(exponent<1075)whole.u&=~0ull<<(1075-exponent);
+    write64(n,whole.d);
+    top=(top-1)&7;
+    fp[top]=x.d==whole.d?((b>>31)?-0.0:0.0):x.d-whole.d;
+  } else if(shooter==VF5FS && IS("isinf")){
+    result=(!a && (b&0x7fffffff)==0x7ff00000)?((b>>31)?~0u:1u):0;
+  } else if(shooter==VF5FS && IS("sincosf")){
+    put(b,bits(sine(fl(a))));put(n,bits(sine(fl(a)+1.5707963267948966)));
   } else if(IS("modff")){
     U exponent=(a>>23)&255;
     U integer=exponent<127?(a&0x80000000):exponent>=150?a:a&(~0u<<(150-exponent));
