@@ -160,21 +160,6 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(shooter==VF5FS && boot.frames>=1998 && boot.frames<=2003 && activeFbo==5 && op==854){
-    static const char *samples[]={
-      "!!ARBfp1.0\nMOV result.color,{1,0,0,1};\nEND",
-      "!!ARBfp1.0\nTEX result.color, fragment.texcoord[0], texture[0], 2D;\nEND",
-      "!!ARBfp1.0\nMOV result.color,fragment.texcoord[1];\nEND",
-      "!!ARBfp1.0\nTEX result.color,fragment.texcoord[0],texture[2],1D;\nEND",
-      "!!ARBfp1.0\nMOV result.color,fragment.texcoord[0];\nEND",
-      "!!ARBfp1.0\nTEX result.color,fragment.texcoord[0],texture[1],2D;\nEND"
-    };
-    const char *s=samples[boot.frames-1998];U n=0;
-    while(s[n])n++;
-    struct {U target,fmt,len;const char *src;} prog={0x8804,0x8875,n,s};
-    gpu(1267,(uint64_t)&prog,0,0,0,0);
-    boot.glErr|=gpu(188,0,0,0,0,0);
-  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
@@ -634,6 +619,21 @@ static int graphics(const char *name, U *result) {
       if (count < 3) {
         args.values[2] = a;
         args.values[3] = b;
+      }
+      if(shooter==VF5FS && vectors[i].op==1267 && a==0x8620){
+        // Only use the automatic exposure sample when it is positive and
+        // finite. Otherwise keep the scene exposure supplied by the game.
+        const B *src=args.ptr,*end=src+span;
+        const B *select=gsFind(src,end,"MOV ex_col.x (GT.w), tmp.x;");
+        if(select && gsFind(src,select,"PARAM p_exposure = program.local[1];")){
+          const B *next=gsFind(select,end,"MUL ex_col.y, ex_col.x, p_exposure.y;");
+          static const B guard[]="MOVC _tmp0.x, tmp.x;\nMOV _tmp1.x, p_exposure.x;\nMOV _tmp1.x (GT.x), tmp.x;\n"
+              "MOVC _tmp0.w, p_exposure.w;\nMOV ex_col.x (GT.w), _tmp1.x;\n";
+          U size=0;
+          if(!gsAppend(&size,src,select) || !gsAppend(&size,guard,guard+sizeof guard-1) ||
+             !gsAppend(&size,next,end))return 0;
+          args.ptr=gsProgram;args.values[2]=size;
+        }
       }
       if(ghost && vectors[i].op==1267 && a==0x8620){
         U size=0;
