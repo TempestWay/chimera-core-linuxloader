@@ -410,7 +410,7 @@ static int runtime(const char *name) {
     if(pathIs(b,"kswap_collect"))result=0xffffff44;
   } else if(ghost && IS("dlopen")){
     result=pathIs(a,"./snd_util.so") && loadGhostSound()?1:0;
-  } else if(ghost && IS("dlerror")){
+  } else if((ghost || shooter) && IS("dlerror")){
     result=0;
   } else if(ghost && IS("dlsym")){
     if(a==1)result=pathIs(b,"sndoutputInit")?0xffffff50:

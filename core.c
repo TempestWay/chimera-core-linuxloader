@@ -55,8 +55,6 @@ static struct {
   U shaders, controls[8][8], audioFrames, audioPeak, pbuffers, offPasses, reused, heapBytes, wakeups, adxOpens, adxReads, rounds, bgmBytes, voiceBytes, stereoFrames, clipSamples, lastRect[8], simultaneousStreams;
   U missed,logCount;char missing[48][96],log[48][96];
   U tsc, timers, voiceReads, voiceStart, voiceEnd, playCount[3], mono[3], textureUpdates, attenFrames, maxAtten, mutedFrames, attenCalls, pitchCalls, pitchNonzero, volumeCalls;
-  U messages;
-  struct {U frame,fmt,args[3];char message[108];} console[256];
 } boot;
 
 static B *address(U);
@@ -186,13 +184,6 @@ static int mapElf(void) {
   boot.crc = crc32(image + 10, 0x4000);
   if (boot.crc != profile || !dyn || len > 4096)
     return 0;
-  if(shooter==LGJ || shooter==LGJSP){
-    // Cabinet and system log settings from the Jungle diagnostic profile.
-    U base=shooter==LGJ?0x8c10878:0x8c45658;
-    for(U offset=0;offset<=40;offset+=4)
-      if(offset!=4 && offset!=36)put(base+offset,2);
-    put(base+44,0xfffffff);
-  }
   if(rambo){
     // libstdc++ copy relocations for this exact i386 build.
     put(0x8427c60,0x3ffffffc);
@@ -318,8 +309,11 @@ static void runFrame(void) {
     coins++;
   boot.buttons = keys;
   // The two front-panel switches are active low.
-  // DIP 4 and 5 select the Lindbergh 1280x768 monitor.
-  ports[0x538] = (gunGame && !ghost?0x9fc:0xf9c) & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
+  // Active-low monitor switches 4, 5 and 6 use the single panel size.
+  U panelBits=gunGame && !ghost?0x9fc:0xf9c;
+  if(shooter==LGJ)panelBits=0x1fc; // 1360 x 768
+  if(shooter==LGJSP || shooter==HOTD4SP)panelBits=0xbfc; // 1024 x 768
+  ports[0x538] = panelBits & ~(((keys & 4) << 1) | ((keys & 8) >> 1));
   if (yielded) {
     if(yielded==1){
       push(0xffffffc0);
