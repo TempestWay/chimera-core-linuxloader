@@ -1501,6 +1501,22 @@ static int runtime(const char *name) {
     result = 1167609600 + boot.frames / 60;
     if (a)
       put(a, result);
+  } else if(shooter==VF5FS && (IS("random") || IS("rand") || IS("srand"))){
+    // Linux default 31-word additive generator. Keep all state in the savestate.
+    static U state[31],rear,ready;
+    if(!ready || IS("srand")){
+      state[0]=IS("srand") && a?a:1;
+      for(U i=1;i<31;i++){
+        int64_t v=(int64_t)(int32_t)state[i-1]*16807%2147483647;
+        state[i]=(U)(v<0?v+2147483647:v);
+      }
+      for(U i=0;i<310;i++)state[(i+3)%31]+=state[i%31];
+      rear=0;ready=1;
+    }
+    if(!IS("srand")){
+      U front=(rear+3)%31;
+      state[front]+=state[rear];result=state[front]>>1;rear=(rear+1)%31;
+    }
   } else if (IS("srand")) {
   } else if (IS("rand")) {
     static U seed = 1;
@@ -1631,6 +1647,27 @@ static int runtime(const char *name) {
     // Cabinet is disconnected. Do not consult host DNS.
     put(CAB_SYS+0x810,1);
     if(IS("gethostbyname_r")){put(boot.args[4],0);put(get(sp+24),1);}
+  } else if(shooter==VF5FS && IS("htons")){
+    result=((a&255)<<8)|((a>>8)&255);
+  } else if(shooter==VF5FS && IS("inet_pton")){
+    U part=0,addr=0,digits=0,shift=0;
+    if(a!=2){result=~0u;put(CAB_SYS+0x800,97);}
+    else for(U i=0;i<16;i++){
+      U ch=*address(b+i);
+      if(ch-'0'<10){
+        if((digits && !part) || ++digits>3)break;
+        part=10*part+ch-'0';if(part>255)break;
+      }else if(digits && (!ch || ch=='.')){
+        addr|=part<<shift;
+        if(!ch){if(shift==24){put(n,addr);result=1;}break;}
+        if(shift==24)break;
+        shift+=8;part=digits=0;
+      }else break;
+    }
+  } else if(shooter==VF5FS && a>=200 && a<256 && (IS("listen") || IS("shutdown"))){
+    result=0;
+  } else if(shooter==VF5FS && a>=200 && a<256 && IS("accept")){
+    result=~0u;put(CAB_SYS+0x800,11);
   } else if (IS("socket")) {
     static U fd = 200;
     result = fd++;

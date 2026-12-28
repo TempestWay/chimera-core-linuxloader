@@ -201,7 +201,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=MAX_ENTRIES+1+k;
       while(proc[k][len])len++;
     }
-    if((shooter==LGJ || shooter==LGJSP || shooter==VT3) && same(path,"/proc/bus/pci/01/00.0")){
+    if((shooter==LGJ || shooter==LGJSP || shooter==VT3 || shooter==VF5FS) && same(path,"/proc/bus/pci/01/00.0")){
       id=MAX_ENTRIES+5;len=sizeof pciCard;
     }
     if(gunGame && same(path,"/var/tmp/warning")){
