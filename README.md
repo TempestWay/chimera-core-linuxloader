@@ -11,6 +11,17 @@ Não ofereço suporte nem me responsabilizo pelo uso do código.
 - Ghost Squad Evolution (1.0 Rev A) (2007-02-14) [Sega Lindbergh Red] [TP]
 - Rambo (1.0) (2008-07-25) (USA) [Sega Lindbergh Red EX] [TP]
 - The House of the Dead 4 (2.0 Rev A) (2005-10-21) (Japan, USA, Export) [Sega Lindbergh Yellow] [TP]
+- The House of the Dead EX (Loving Deads) (1.0) (2008-10-27) (Japan) [Sega Lindbergh Red] [TP]
+
+## Versões em teste
+
+O boot normal de **Let's Go JUNGLE! Lost on the Island of Spice (1.0 Rev A)** e **The House of the Dead 4 Special (1.0)** ainda para no erro 15. **Let's Go Jungle Special (1.0)** também está em desenvolvimento. Essas três opções ainda precisam de validação antes de iniciar um TAS.
+
+## The House of the Dead EX
+
+Selecione **Games → LinuxLoader → The House of the Dead EX (Loving Deads) (1.0)** e abra o ZIP original. Use 5 para ficha, 1 para Start, o mouse para mirar e o botão esquerdo para atirar. F2 e F3 correspondem a Service e Test.
+
+O teste de 1.450 quadros chegou à escolha de rota do Stage 1. A campanha completa e a sincronização de Movies após LoadState ainda precisam de validação.
 
 ## Ghost Squad Evolution
 

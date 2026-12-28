@@ -78,7 +78,11 @@ static int loadSettingsAndSaves(void){
   }
   if(shooter){
     const char *code=shooter==LGJ?"SBLU":shooter==LGJSP?"SBNR":shooter==HOTD4SP?"SBLS":"SBRC";
-    return !(seen&1) || word(nv+4100)==word((const B*)code);
+    if(!(seen&1) || word(nv+4100)==word((const B*)code))return 1;
+    // Jungle can export a board-only EEPROM with a blank game section.
+    if(shooter!=LGJ && shooter!=LGJSP)return 0;
+    for(U i=4096;i<EEPROM_BYTES;i++)if(nv[i])return 0;
+    return 1;
   }
   if(ghost){
     for(U i=0;i<2;i++){
