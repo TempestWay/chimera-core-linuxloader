@@ -5,7 +5,7 @@ void *memcpy(void *d,const void *s,size_t size) {
   return d;
 }
 #include "build/inflate.inc"
-enum { MAX_ENTRIES=16384, MAX_ENTRY=184<<20 };
+enum { MAX_ENTRIES=16384, MAX_ENTRY=480<<20 };
 typedef struct { char path[128]; U off,packed,size,crc,method; } Entry;
 static KEEP Entry entries[MAX_ENTRIES];
 static KEEP U entryCount, directoryStart, tableCRC[256];

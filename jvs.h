@@ -52,7 +52,7 @@ static int jvs(U p) {
       const B features[] = {1, 2, 13, 0,    2, 2, 0, 0, 3,
                             8, 8, 0,  0x12, 6, 0, 0, 0};
       const B type3[] = {1,2,14,0,2,2,0,0,3,8,10,0,0x12,20,0,0,0};
-      if(rambo){
+      if(rambo||shooter){
         for(U j=0;j<sizeof type3;j++)out[w++]=type3[j];
         break;
       }
@@ -105,6 +105,12 @@ static int jvs(U p) {
           int raw=center*4+(delta+(pos<0?-scale/2:scale/2))/scale;
           U value=(raw<0?0:raw>1023?1023:raw)<<6;
           out[w++]=value>>8;out[w++]=value;
+          continue;
+        }
+        if(shooter && j<2){
+          U axis=shooter==LGJ?1-j:j;
+          U raw=((aim[axis]+10000)*1023+10000)/20000;
+          out[w++]=raw>>2;out[w++]=raw<<6;
           continue;
         }
         U v = 128;

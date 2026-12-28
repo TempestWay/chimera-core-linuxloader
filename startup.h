@@ -258,7 +258,15 @@ static void step(void) {
   U init=ghost?GSEVO_amDongleInit:rambo?RAMBO_amDongleInit:gunGame?HOTD4_amDongleInit:ABC_amDongleInit;
   U update=ghost?GSEVO_amDongleUpdate:rambo?RAMBO_amDongleUpdate:gunGame?HOTD4_amDongleUpdate:ABC_amDongleUpdate;
   U available=ghost?GSEVO_amDongleIsAvailable:rambo?RAMBO_amDongleIsAvailable:gunGame?HOTD4_amDongleIsAvailable:ABC_amDongleIsAvailable;
-  if(!(gunGame && !rambo && !ghost && testBoot) && (ip==init || ip==update || ip==available)){
+  if(shooter){
+    static const U cabinet[][3]={
+#define CABINET(x) {x##_amDongleInit,x##_amDongleUpdate,x##_amDongleIsAvailable}
+      CABINET(LGJ),CABINET(LGJSP),CABINET(HOTD4SP),CABINET(HOTDEX)
+#undef CABINET
+    };
+    const U *api=cabinet[shooter-1];init=api[0];update=api[1];available=api[2];
+  }
+  if(!(gunGame && !rambo && !ghost && shooter!=LGJ && shooter!=LGJSP && testBoot) && (ip==init || ip==update || ip==available)){
     r[0]=ip==available;
     boot.pc = pop();
     return;

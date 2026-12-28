@@ -8,10 +8,11 @@ with zipfile.ZipFile("build/linuxloader.chimeraCore") as z:
     assert cfg["kind"]=="game" and cfg["systemNames"][cfg["systemId"]]=="After Burner Climax (1.0 Rev. A)"
     assert cfg["machineSetting"]=="game"
     machines={m["id"]:m for m in cfg["machines"]}
-    assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4"}
+    assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4","HOTD4SP","HOTDEX","LGJ","LGJSP"}
     assert machines["ABCLIMAX"]["input"]["name"]=="Flight"
-    assert [m["label"] for m in cfg["machines"]]==[
-        "After Burner Climax (1.0 Rev. A)", "Ghost Squad Evolution (1.0 Rev A)", "Rambo (1.0)", "The House of the Dead 4 (2.0 Rev A)"]
+    assert [m["label"] for m in cfg["machines"]]==sorted(cfg["systemNames"].values(),key=str.casefold)
+    for key,width in (("LGJ",1360),("LGJSP",1024),("HOTD4SP",1024),("HOTDEX",1280)):
+        assert (machines[key]["virtualWidth"],machines[key]["virtualHeight"])==(width,768)
     assert list(machines)==list(cfg["systemNames"])==cfg["settings"][0]["options"]
     ghost=machines["GSEVO"]
     assert (ghost["virtualWidth"],ghost["virtualHeight"])==(640,480)
@@ -42,5 +43,5 @@ with zipfile.ZipFile("build/linuxloader.chimeraCore") as z:
     assert elf[:6]==b"\x7fELF\x02\x01" and elf[18:20]==b"\x3e\x00"
     for export in [b"GetSaveDataFileCount",b"GetSaveDataFileName",b"GetSaveDataFileSize",b"GetSaveDataFileBuffer",b"WindowRequest",b"WindowRequestBuffer",b"FrameAdvance",b"StateLoaded",b"SetGpuBridge",b"SetAxis",b"GetVideoWidth",b"GetVideoHeight",b"GetVideoBgra",b"Init"]:
         assert export+b"\0" in elf
-print("LinuxLoader ABC + GSEVO + Rambo + HOTD4 package OK")
+print("LinuxLoader eight-game package OK")
 

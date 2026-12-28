@@ -20,8 +20,22 @@ static B image[896 << 20], stack[1048576];
 // independent downward-growing stacks below the GSE heap.
 enum { GS_STACK_BASE=0x0b000000, GS_STACK_SIZE=2<<20, GS_WORKERS=11 };
 static KEEP U gunGame, rambo, ghost, testBoot;
+enum { LGJ=1,LGJSP,HOTD4SP,HOTDEX };
+static KEEP U shooter;
+typedef struct { const char *path; U size,crc,profile; } GameElf;
+static const GameElf shooterElf[]={
+  {"lgj_final",12687190,0x0c3d3cc3,0xc697c4fb},
+  {"lgjsp_app",12927939,0xdd8bb792,0x240beedc},
+  {"elf/hod4M.elf",6584844,0x13e59583,0x7d6ab3e3},
+  {"elf/hodexRI.elf",9544868,0xfb41ff26,0x20115a92},
+  {"elf/hod4testM.elf",350736,0x302feb00,0xae47a9fc},
+  {"elf/hodextestR.elf",540827,0x0d33435b,0xd58a0053}
+};
+static const GameElf *selectedElf(void){
+  return shooterElf+shooter-1+(testBoot && shooter>=HOTD4SP?2:0);
+}
 static int aim[2];
-#define VIDEO_W (ghost?640u:rambo?1360u:gunGame?1280u:640u)
+#define VIDEO_W (shooter==HOTD4SP||shooter==LGJSP?1024u:ghost?640u:rambo||shooter==LGJ?1360u:gunGame?1280u:640u)
 #define VIDEO_H (gunGame && !ghost?768u:480u)
 static U pixels[1360 * 768], keys;
 static int yielded, testEnded,ghostSwapped;
@@ -101,6 +115,10 @@ static int openGame(void) {
   elfSize=ghost?3116173:rambo?5117667:gunGame?(testBoot?262540:6942064):SIZE;
   elfCrc=ghost?0xaa19f0c1:rambo?0xf91a93c0:gunGame?(testBoot?0x6da6e511:0x42eed61a):0x1fdaecd3;
   profile=ghost?0x455edaec:rambo?0x048f49dd:gunGame?(testBoot?0x6210582b:0xe213414d):PROFILE_CRC;
+  if(shooter){
+    const GameElf *e=selectedElf();
+    id=lookupEntry(e->path);elfSize=e->size;elfCrc=e->crc;profile=e->profile;
+  }
   if(!id || entries[id-1].size!=elfSize || entries[id-1].crc!=elfCrc ||
      !readEntry(id,0,file,elfSize))return 0;
   initBoard();
@@ -169,7 +187,7 @@ static int mapElf(void) {
     put(0x8427b44,0x8427ca4);put(0x8427b48,0x8427cb8);
     put(0x8427c98,144);
   }
-  if(gunGame && !rambo && !ghost && !testBoot){
+  if(gunGame && !rambo && !ghost && !shooter && !testBoot){
     if(HOTD4_RECORD-BASE>sizeof image-sizeof hotd4Record)return 0;
     memcpy(image+(HOTD4_RECORD-BASE),hotd4Record,sizeof hotd4Record);
   }
@@ -223,7 +241,7 @@ API void _start(void) {}
 static int startGame(void) {
   if (!mapElf())
     return 0;
-  if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo?0x0ad00000:0x0a800000;
+  if(gunGame)heap=ghost?GS_STACK_BASE+GS_WORKERS*GS_STACK_SIZE:rambo||shooter?0x0ad00000:0x0a800000;
   sp = STACK + sizeof stack - 64;
   put(sp, testBoot ? 2 : 1);
   if(testBoot){
@@ -231,13 +249,17 @@ static int startGame(void) {
     put(sp+52,0x742d); // argv[1] = "-t"
   }
   put(sp + 4, sp + 32);
-  if(ghost)memcpy(address(sp+32),"vsg",4);
+  if(shooter){
+    const char *exe=selectedElf()->path+(shooter>=HOTD4SP?4:0);
+    for(U i=0;i<19 && exe[i];i++)*address(sp+32+i)=exe[i];
+  }else if(ghost)memcpy(address(sp+32),"vsg",4);
   else if(rambo)memcpy(address(sp+32),"ramboM.elf",11);
   else if(gunGame)memcpy(address(sp+32),testBoot?"hod4testM.elf":"hod4M.elf",testBoot?14:10);
   else put(sp + 32, 0x636261);
   return 1;
 }
 API const char *GetLoadError(void) {
+  if(shooter)return saveError?"Invalid save for selected game":"Check the ZIP and revision for the selected game";
   if(ghost)return saveError?"Invalid Ghost Squad save":"Expected Ghost Squad Evolution ZIP with vsg_l/vsg";
   if(rambo)return saveError?"Invalid Rambo save":"Expected original Rambo (1.0) ZIP with elf/ramboM.elf";
   if(gunGame)return saveError?"Invalid HOTD4 save":"Expected HOTD4 ZIP containing elf/hod4M.elf and elf/hod4testM.elf";
@@ -282,7 +304,7 @@ static void runFrame(void) {
     }
     yielded=0;
     tickWorkers();
-  }else if((ghost||rambo) && !current && !boot.error && boot.frames>1){
+  }else if((ghost||rambo||shooter) && !current && !boot.error && boot.frames>1){
     // Rambo starts audio workers before the first buffer swap.
     tickWorkers();
   }
@@ -292,7 +314,7 @@ static void runFrame(void) {
   if(testEnded){
     memset(audioOut,0,sizeof audioOut);
     for(U i=0;i<VIDEO_W*VIDEO_H;i++)pixels[i]=0xff101c2a;
-    text(42,160,ghost?"Ghost Squad Evolution / Test complete":rambo?"Rambo / Test complete":gunGame?"HOTD4 / Test complete":"After Burner Climax / Test complete",0xff62dfc1);
+    text(42,160,shooter?"LinuxLoader / Test complete":ghost?"Ghost Squad Evolution / Test complete":rambo?"Rambo / Test complete":gunGame?"HOTD4 / Test complete":"After Burner Climax / Test complete",0xff62dfc1);
     text(42,218,"Game > Export Save Data",0xffffffff);
     text(42,260,"Start a normal project with the ZIP.",0xffffffff);
     return;
@@ -302,7 +324,7 @@ static void runFrame(void) {
     boot.limit = boot.pc;
   boot.locks = get(0xa0a1800);
   boot.mask = get(0xa0a1804);
-  if((rambo||ghost) && boot.error){
+  if((rambo||ghost||shooter) && boot.error){
     for(U i=0;i<8;i++)boot.controls[0][i]=r[i];
     for(U i=0;i<56;i++)boot.controls[1+i/8][i%8]=get(sp+4*i);
   }else if(gunGame)for(U i=0;i<=created;i++){

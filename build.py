@@ -34,7 +34,9 @@ if crc.lower() != "0xdb9d8396" or profile not in (source/"config/gameData.c").re
 # Match the LinuxLoader cabinet ABI to each verified executable.
 patches=(source/"patching/patch.c").read_text(encoding="utf8")
 with (out/"profile.h").open("a") as f:
-    for prefix,game_id in (("ABC",profile),("HOTD4","THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC"),("RAMBO","RAMBO_SBQL"),("GSEVO","GHOST_SQUAD_EVOLUTION_SBNJ")):
+    for prefix,game_id in (("ABC",profile),("HOTD4","THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC"),("RAMBO","RAMBO_SBQL"),("GSEVO","GHOST_SQUAD_EVOLUTION_SBNJ"),
+                           ("LGJ","LETS_GO_JUNGLE_SBLU_REVA"),("LGJSP","LETS_GO_JUNGLE_SBNR_SPECIAL"),
+                           ("HOTD4SP","THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB"),("HOTDEX","THE_HOUSE_OF_THE_DEAD_EX_SBRC")):
         patch=patches.rsplit("case "+game_id+":",1)[1].split("break;",1)[0]
         hooks=dict((fn,addr) for addr,fn in re.findall(r"detourFunction\((0x[0-9a-fA-F]+), (amDongle\w+)\)",patch))
         for fn in ("amDongleInit","amDongleIsAvailable","amDongleUpdate"):
@@ -86,7 +88,7 @@ if (out/"core.wbx").stat().st_size > 4<<20:
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax (1.0 Rev. A)"},
-    version="0.8.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1216,4,4,8,32],
+    version="0.9.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1536,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=1360,height=768,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
@@ -109,6 +111,15 @@ cfg["systemNames"]["GSEVO"]="Ghost Squad Evolution (1.0 Rev A)"
 ghostGun=dict(gun,buttons=gun["buttons"][:-1]+["P1 Action","P1 Change"],
               mnemonics=dict(zip(gunButtons[:-1]+["Action","Change"],"SCVTGRAC")))
 cfg["machines"].append(dict(id="GSEVO",when=["GSEVO"],input=ghostGun,virtualWidth=640,virtualHeight=480))
+actionGun=dict(gun,buttons=gun["buttons"][:-1]+["P1 Action"],
+               mnemonics=dict(zip(gunButtons[:-1]+["Action"],"SCVTGRA")))
+for key,title,width,controls in [
+    ("LGJ","Let's Go JUNGLE! Lost on the Island of Spice (1.0 Rev A)",1360,actionGun),
+    ("LGJSP","Let's Go Jungle Special (1.0)",1024,actionGun),
+    ("HOTD4SP","The House of the Dead 4 Special (1.0)",1024,gun),
+    ("HOTDEX","The House of the Dead EX (Loving Deads) (1.0)",1280,actionGun)]:
+    cfg["systemNames"][key]=title
+    cfg["machines"].append(dict(id=key,when=[key],input=controls,virtualWidth=width,virtualHeight=768))
 cfg["systemNames"]=dict(sorted(cfg["systemNames"].items(),key=lambda pair:pair[1].casefold()))
 cfg["machines"].sort(key=lambda m:cfg["systemNames"][m["id"]].casefold())
 for machine in cfg["machines"]:
@@ -133,7 +144,7 @@ with Package(out/"linuxloader.chimeraCore","w",zipfile.ZIP_DEFLATED) as z:
         **json.loads((w/"languages/en.json").read_text(encoding="utf8"))["texts"],
         "slot.savedata":"Save data (optional)",
         "help.savedata":"Use the ZIP from Game > Export Save Data, or eeprom.bin and sram.bin.",
-        "slot.game":"Original game ZIP","help.game":"Select the original ZIP for After Burner Climax, Ghost Squad Evolution, Rambo or The House of the Dead 4."})))
+        "slot.game":"Original game ZIP","help.game":"Select the original ZIP for the chosen game."})))
     bindings=dict(AllTrollers={
         "Flight":dict(zip(names,"Number1 Number5 F2 F3 Z X C Left Right Up Down A S".split())),
         "Lightgun":dict(zip(gun["buttons"],["Number1","Number5","F2","F3","WMouse L","WMouse R","WMouse M, G"]))},

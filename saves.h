@@ -52,7 +52,9 @@ static void selectMachine(void){
   testBoot=same(stringField(n,"boot"),"test");
   rambo=same(stringField(n,"game"),"RAMBO");
   ghost=same(stringField(n,"game"),"GSEVO");
-  gunGame=ghost || rambo || same(stringField(n,"game"),"HOTD4");
+  const char *id=stringField(n,"game");
+  shooter=same(id,"LGJ")?LGJ:same(id,"LGJSP")?LGJSP:same(id,"HOTD4SP")?HOTD4SP:same(id,"HOTDEX")?HOTDEX:0;
+  gunGame=shooter || ghost || rambo || same(stringField(n,"game"),"HOTD4");
 }
 static int loadSettingsAndSaves(void){
   int n=readJson("slots");
@@ -73,6 +75,10 @@ static int loadSettingsAndSaves(void){
     int ok=__syscall3(8,fd,0,2)==len && readAt(fd,0,nv+(i?EEPROM_BYTES:0),len);
     __syscall1(3,fd);
     if(!ok)return 0;
+  }
+  if(shooter){
+    const char *code=shooter==LGJ?"SBLU":shooter==LGJSP?"SBNR":shooter==HOTD4SP?"SBLS":"SBRC";
+    return !(seen&1) || word(nv+4100)==word((const B*)code);
   }
   if(ghost){
     for(U i=0;i<2;i++){
