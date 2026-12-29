@@ -360,7 +360,7 @@ static int runtime(const char *name) {
     }
   }else if((shooter==VF5FS || shooter==VF5R) && IS("strerror_r")){
     result=CAB_SYS+0x7080;memcpy(address(result),"Guest I/O error",16);
-  }else if(shooter==VF5FS && (IS("rmdir") || IS("rename") || IS("creat64")))result=~0u;
+  }else if((shooter==VF5FS || shooter==VF5R) && (IS("rmdir") || IS("rename") || IS("creat64")))result=~0u;
   else if(shooter && IS("strerror")){
     result=(CAB_SYS+0x7080);memcpy(address(result),"Guest I/O error",16);
   }else if(shooter && IS("memchr")){

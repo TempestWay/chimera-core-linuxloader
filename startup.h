@@ -283,6 +283,14 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
+  // SBKX tests the Cg, vertex and fragment flags before constructing
+  // its default render target. Match the advertised ARB profiles.
+  if(shooter==VT3 && !testBoot && (ip==0x8272127 || ip==0x8272b34)){
+    *address(0x88d4850)=1;*address(0x88d48f0)=1;*address(0x88d4900)=1;
+  }
+  if(shooter==VT3 && testBoot && ip==0x804d875){
+    boot.glArg=get(0x85c0e80);boot.glRet=get(0x85c52c0);
+  }
   // Initialize the event pool before a nested input worker can consume it.
   if(shooter==VT3 && !testBoot && (ip==0x826b9e2 || ip==0x826b914 || ip==0x826bc33)){
     U next=get(0x8533240);

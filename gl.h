@@ -211,7 +211,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-#define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS) && !testBoot))
+#define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && !testBoot))
 static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
@@ -494,7 +494,7 @@ static int graphics(const char *name, U *result) {
     glCalls++;return 1;
   }
 
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"glTexImage1D")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"glTexImage1D")){
     struct {U v[7];B *pixels;} tex;
     for(U i=0;i<7;i++)tex.v[i]=get(sp+4+4*i);
     U width=tex.v[3],p=get(sp+32);
@@ -504,7 +504,7 @@ static int graphics(const char *name, U *result) {
     tex.pixels=p?address(p):0;
     checkedGL(537,(uint64_t)&tex,0,0,0,0);glCalls++;return 1;
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"glCompressedTexSubImage2D")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"glCompressedTexSubImage2D")){
     struct {U v[8];B *pixels;} tex;
     for(U i=0;i<8;i++)tex.v[i]=get(sp+4+4*i);
     U p=get(sp+36);
@@ -531,7 +531,7 @@ static int graphics(const char *name, U *result) {
              (args.v[6]==0x84f9 && args.v[7]==0x84fa)) && p>=STACK && p-STACK<=sizeof stack-4096;
     // VF5 constructs all six faces of the environment map on the guest
     // stack. Validate the exact unpacked rows, including driver alignment.
-    if((shooter==VF5 || shooter==VF5FS) && p>=STACK && !compressed && !sub && w && h &&
+    if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && p>=STACK && !compressed && !sub && w && h &&
        args.v[6]==0x1908 && !glInt(0x88ef) && !glInt(0xcf2) && !glInt(0xcf3) && !glInt(0xcf4)){
       U type=args.v[7],unit=type==0x1401?4:type==0x1406?16:type==0x140b?8:0;
       U align=glInt(0xcf5);
@@ -739,7 +739,7 @@ static int graphics(const char *name, U *result) {
     }
     return 0;
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"glBufferSubDataARB")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"glBufferSubDataARB")){
     U len=get(sp+12),ptr=get(sp+16);
     if(!len)return 1;
     if(len>64*1024*1024 || !glSpan(ptr,len))return 0;
