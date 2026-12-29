@@ -936,6 +936,19 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(MIXED_ARRAYS)syncGhostArrays();
+    if(shooter==VF5FS&&boot.frames==2050&&activeFbo==3&&pointerOp&&b==1173){
+      static U once;
+      if(!once++){
+        for(U j=0;j<39;j++){
+          U row[24]={0xf5000010,j*5};
+          for(U k=0;k<5 && 5*j+k<193;k++){
+            struct {U target,index;U *dst;} query={0x8620,32+5*j+k,row+2+4*k};
+            checkedGL(1249,(uint64_t)&query,0,0,0,0);
+          }
+          memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+        }
+      }
+    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
