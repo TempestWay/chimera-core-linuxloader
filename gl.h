@@ -158,6 +158,16 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
+  if(shooter==VT3){
+    static U vp,mat[16],mode;
+    if(op==1243 && *(U*)ptr==0x8620)vp=((U*)ptr)[1];
+    if(op==974)mode=*(U*)ptr;
+    if(op==960 && mode==0x1701)memcpy(mat,*(U**)ptr,64);
+    if(op==170 && vp<100 && boot.frames==1700){
+      U row[24]={0x73100005,op,vp,glInt(0x8069),mode,activeFbo,*(U*)ptr,((U*)ptr)[1]};
+      memcpy(row+8,mat,64);memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+    }
+  }
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
   // SBXX uploads skinning matrices in consecutive triples starting at
