@@ -283,7 +283,6 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
-  }
   if(shooter==VF5FS && ip==FS_OFFLINE){boot.pc=pop();return;}
   if(shooter==VF5){
     for(U j=0;j<sizeof vfOffline/sizeof *vfOffline;j++)if(ip==vfOffline[j]){
