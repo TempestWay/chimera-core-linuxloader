@@ -158,22 +158,21 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
-  if(shooter==VT3 && boot.frames>=1500){
-    static U vp,last,v[16];
+  if(shooter==VT3 && boot.frames==1700){
+    static U vp,last;
     if(op==1243 && *(U*)ptr==0x8620)vp=((U*)ptr)[1];
-    if(op==1266 && *(U*)ptr==0x8620 && ((U*)ptr)[1]<4)memcpy(v+4*((U*)ptr)[1],*(U**)(ptr+8),16);
-    if(boot.frames==1700 && (op==126 || op==109 || op==120 || (op==170 && last!=(vp>100)))){
-      U row[24]={0x73100007,op,vp,activeFbo,*(U*)ptr,glInt(0xb71),glInt(0xb44),glInt(0xc11)};
-      memcpy(row+8,v,64);memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-      if(op==170)last=vp>100;
-    }
-    if(op==170 && vp>100 && boot.frames<1810){
-      U mask=0xffff;
-      gpu(1000,(uint64_t)&mask,0,0,0,0);
-      U keys[]={0xb71,0xb44,0xbc0,0xc11,0xb90,0xbe2};
-      for(U i=0;i<6;i++)if(boot.frames<1610 || (boot.frames<1660?i==0:boot.frames<1760?i==1:i>=2))gpu(165,(uint64_t)&keys[i],0,0,0,0);
-      uint64_t x=gpu(op,ptr,b,c,d,e);
-      gpu(997,0,0,0,0,0);return x;
+    if(activeFbo==screen && (op==126 || op==109 || (op==170 && vp!=last))){
+      U row[24]={0x73100008,op,vp,last,*(U*)ptr,glInt(0x8ca6),glInt(0x8caa),glInt(0xc11)};
+      struct {U x,y,w,h,format,type;U *ptr;} q={680,384,4,1,0x1908,0x1401,row+8};
+      gpu(217,(uint64_t)&q,0,0,0,0);
+      q.format=0x1902;q.type=0x1406;q.ptr=row+12;gpu(217,(uint64_t)&q,0,0,0,0);
+      memcpy(row+16,rects[1].scissor,16);
+      row[20]=gpu(188,0,0,0,0,0);
+      if(op==170){
+        uint64_t x=gpu(op,ptr,b,c,d,e);row[21]=gpu(188,0,0,0,0,0);
+        memcpy(boot.log[boot.logCount++%48],row,sizeof row);last=vp;return x;
+      }
+      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
     }
   }
   // The driver keeps the error until glGetError. Polling after each
