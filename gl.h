@@ -158,22 +158,6 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
-  if(shooter==VT3 && !testBoot){
-    static U vp,fpId,bones,stride;
-    if(op==1243){if(*(U*)ptr==0x8620)vp=((U*)ptr)[1];else fpId=((U*)ptr)[1];}
-    if(op==266 && !*(U*)ptr)stride=((U*)ptr)[4];
-    if(op==1266 && *(U*)ptr==0x8620 && ((U*)ptr)[1]>=4)bones++;
-    if(op==170){
-      if(boot.frames==1700 && activeFbo==screen && vp>100){
-        U row[24]={0x7310000b,vp,fpId,get(CAB_SYS+0x77ac),stride,bones,glInt(0x8069),((U*)ptr)[1]};
-        memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-      }
-      bones=0;
-      if(boot.frames>=1550 && boot.frames<1610 && vp>=200)return 0;
-      if(boot.frames>=1610 && boot.frames<1660 && vp>=100 && vp<145)return 0;
-      if(boot.frames>=1660 && boot.frames<1760 && vp>=145 && vp<200)return 0;
-    }
-  }
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
   // SBXX uploads skinning matrices in consecutive triples starting at
@@ -973,6 +957,7 @@ arraysAndDraw:
     U offset = get(sp + 4 + count * 4);
     if(shooter==VT3 && pointerOp==170 && indexBuffer && (ghostEnabled&8192)){
       U pos=0,uv=8;
+      for(U key=9;key<=10;key++)if(ghostEnabled&(1u<<(13+key)))gpu(173,(uint64_t)&key,0,0,0,0);
       gpu(173,(uint64_t)&pos,0,0,0,0);
       if(ghostEnabled&(1u<<21))gpu(173,(uint64_t)&uv,0,0,0,0);
       struct {U mode,n,type;uint64_t offset;} draw={a,b,get(sp+12),offset};

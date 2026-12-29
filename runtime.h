@@ -393,6 +393,70 @@ static int runtime(const char *name) {
         "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
         "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
         "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
+    static const char skin2[]=
+        "!!ARBvp1.0\n"
+        "PARAM m[4] = {program.local[0..3]};\n"
+        "PARAM bones[210] = {program.local[4..213]};\n"
+        "ADDRESS idx;\n"
+        "TEMP p, q, k;\n"
+        "MOV p, {0,0,0,1};\n"
+        "MUL k.x, vertex.attrib[9].y, {765.03}.x;\n"
+        "ARL idx.x, k.x;\n"
+        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
+        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
+        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
+        "MAD p.xyz, q, vertex.attrib[9].z, p;\n"
+        "MUL k.x, vertex.attrib[9].w, {765.03}.x;\n"
+        "ARL idx.x, k.x;\n"
+        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
+        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
+        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
+        "MAD p.xyz, q, vertex.attrib[9].x, p;\n"
+        "DP4 result.position.x, m[0], p;\n"
+        "DP4 result.position.y, m[1], p;\n"
+        "DP4 result.position.z, m[2], p;\n"
+        "DP4 result.position.w, m[3], p;\n"
+        "MOV result.color, {1,1,1,1};\n"
+        "MOV result.texcoord[0], vertex.attrib[8];\n"
+        "END\n";
+    static const char skin4[]=
+        "!!ARBvp1.0\n"
+        "PARAM m[4] = {program.local[0..3]};\n"
+        "PARAM bones[210] = {program.local[4..213]};\n"
+        "ADDRESS idx;\n"
+        "TEMP p, q, k;\n"
+        "MOV p, {0,0,0,1};\n"
+        "MUL k.x, vertex.attrib[9].y, {765.03}.x;\n"
+        "ARL idx.x, k.x;\n"
+        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
+        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
+        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
+        "MAD p.xyz, q, vertex.attrib[9].z, p;\n"
+        "MUL k.x, vertex.attrib[9].w, {765.03}.x;\n"
+        "ARL idx.x, k.x;\n"
+        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
+        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
+        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
+        "MAD p.xyz, q, vertex.attrib[9].x, p;\n"
+        "MUL k.x, vertex.attrib[10].y, {765.03}.x;\n"
+        "ARL idx.x, k.x;\n"
+        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
+        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
+        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
+        "MAD p.xyz, q, vertex.attrib[10].z, p;\n"
+        "MUL k.x, vertex.attrib[10].w, {765.03}.x;\n"
+        "ARL idx.x, k.x;\n"
+        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
+        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
+        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
+        "MAD p.xyz, q, vertex.attrib[10].x, p;\n"
+        "DP4 result.position.x, m[0], p;\n"
+        "DP4 result.position.y, m[1], p;\n"
+        "DP4 result.position.z, m[2], p;\n"
+        "DP4 result.position.w, m[3], p;\n"
+        "MOV result.color, {1,1,1,1};\n"
+        "MOV result.texcoord[0], vertex.attrib[8];\n"
+        "END\n";
     static const char fp[]="!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\n"
         "MUL result.color, c, fragment.color;\nEND\n";
     U profile=boot.args[3];
@@ -401,10 +465,13 @@ static int runtime(const char *name) {
         "MOV result.color, {1,1,1,1};\nMAD result.texcoord[0], vertex.position, {0.5,0.5,0,0}, {0.5,0.5,0,1};\nEND\n";
     int scene=get(sp)==0x81aec35 && profile==6150;
     int post=scene && gsFind(address(n),address(n)+length(n),"g_off") && !gsFind(address(n),address(n)+length(n),"g_transform_mat");
-    U size=post?sizeof quad:scene?sizeof fx:profile==6150?sizeof vp:sizeof fp;
+    const B *src=address(n),*end=src+length(n);
+    int weights=scene && !post ? (gsFind(src,end,"VERTEX_BLEND (4)")?4:gsFind(src,end,"VERTEX_BLEND (2)")?2:0):0;
+    const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?vp:fp;
+    U size=1;while(program[size-1])size++;
     result=allocateBlock(size);
     if(!result)return 0;
-    memcpy(address(result),post?quad:scene?fx:profile==6150?vp:fp,size);
+    memcpy(address(result),program,size);
   }else if(shooter==VT3 && IS("cgIsProgramCompiled"))result=a!=0;
   else if(shooter==VT3 && IS("cgGetProgramString"))result=a;
   else if(shooter==VT3 && IS("cgDestroyProgram")){if(a)releaseBlock(a);}

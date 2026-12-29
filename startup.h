@@ -298,10 +298,12 @@ static void step(void) {
   // Supply compatibility aliases only for fields present in this stream.
   if(shooter==VT3 && !testBoot && ip==0x81ae8d4){
     U layout=r[3],format=get(r[1]+0x2c);
-    put(CAB_SYS+0x77ac,format);
-    if(glSpan(layout,20) && get(layout)==~0u){
+    if(glSpan(layout,32) && get(layout)==~0u){
       put(layout,0);
-      if(format&0x20)put(layout+16,8);
+      if(format&0x40)put(layout+20,8);
+      else if(format&0x20)put(layout+16,8);
+      if(format&0x200)put(layout+24,9);
+      if(format&0x400)put(layout+28,10);
     }
   }
   // SBKX tests the Cg, vertex and fragment flags before constructing
