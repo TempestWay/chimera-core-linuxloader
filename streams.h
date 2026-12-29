@@ -95,6 +95,15 @@ static int streamIO(const char *name,U *result){
     assign(a,get(b+80),strsize(b+80),0);*result=a;return 1;
   }
   // i386 basic_iostream has an ostream subobject at +8 and stringbuf at +12.
+  if(shooter==VF5R && prefix(name,"_ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1")){
+    put(0x89a6fe8,52);put(0x89a6ffc,44);
+    for(U i=0;i<10;i++)put(0x89a6ee8+4*i,i==4?0x89a7008:0x89a6ff4);
+    put(a,0x89a6ff4);put(a+4,0);put(a+8,0x89a7008);put(a+12,0x89a6e80);
+    for(U i=16;i<44;i+=4)put(a+i,0);
+    put(a+44,b);assign(a+48,0,0,0);
+    put(a+52,0x89a701c);put(a+64,0x1002);put(a+72,0);put(a+172,a+12);
+    *result=a;return 1;
+  }
   if(rambo && prefix(name,"_ZNSt18basic_stringstream")){
     if(prefix(name,"_ZNSt18basic_stringstreamIcSt11char_traitsIcESaIcEEC1")){
       // Inline base destructors use the VTT copy relocations in ramboM.
@@ -230,6 +239,11 @@ static int streamIO(const char *name,U *result){
     put(self+12,p);put(self+16,p);put(self+20,p+size);
     put(self+24,0);put(self+28,0);put(self+32,0);put(self+40,(fromString?n:b)|8);put(self+44,p);
     put(s->ios,0x89a6fa0);put(s->ios+20,0);*result=self;return 1;
+  }
+  if(shooter==VF5R && prefix(name,"_ZNSi") && get(a)==0x89a6ff4){
+    U p=get(a+48),size=strsize(a+48);
+    if(size>1048576 || !glSpan(p,size+1))return 0;
+    if(s->self!=a || s->data!=p)*s=(InputStream){a,a+52,p,size,0};
   }
   if(shooter==VF5R && s->self==self && prefix(name,"_ZNSi") && get(a)==0x89a6f8c && get(a+44)!=s->data){
     U p=get(a+44),size=strsize(a+44);

@@ -182,14 +182,9 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
       memcpy(rows[slot],v,16);
     }
   }
-  if(shooter==VT3 && boot.frames==(testBoot?400:1100)){
-    static U seen[1400];
-    if(op<1400 && (!seen[op]++ || op==1261 || op==1262 || op==1265 || op==1266)){
-      U row[24]={0x73100002,op,get(sp)};
-      for(U j=0;j<6;j++)row[3+j]=get(sp+4+4*j);
-      if(op==1262 || op==1266)memcpy(row+5,*(U**)(ptr+8),16);
-      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-    }
+  if(shooter==VT3 && boot.frames==(testBoot?400:1100) && op==960){
+    U row[18]={0x73100003,get(sp)};
+    memcpy(row+2,*(U**)ptr,64);memcpy(boot.log[boot.logCount++%48],row,sizeof row);
   }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
@@ -220,7 +215,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-#define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && !testBoot))
+#define MIXED_ARRAYS (ghost || shooter==OR2 || shooter==VT3 || ((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && !testBoot))
 static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
@@ -774,7 +769,7 @@ static int graphics(const char *name, U *result) {
   // GSE streams vertices through a write-only ARB mapping. Keep the
   // mapping in guest memory so a state never contains a driver pointer.
   static U mapped, mappedSize;
-  if(ghost && a==0x8892 && same(name,"glMapBufferARB")){
+  if((ghost || shooter==VT3 || shooter==VF5R) && a==0x8892 && same(name,"glMapBufferARB")){
     if(mapped || b!=0x88b9)return 0;
     struct {U target, pname; U *value;} query={a,0x8764,&mappedSize};
     mappedSize=0;
@@ -783,7 +778,7 @@ static int graphics(const char *name, U *result) {
     *result=mapped=allocateBlock(mappedSize);
     return mapped!=0;
   }
-  if(ghost && a==0x8892 && same(name,"glUnmapBufferARB")){
+  if((ghost || shooter==VT3 || shooter==VF5R) && a==0x8892 && same(name,"glUnmapBufferARB")){
     if(!mapped)return 0;
     struct {U target; uint64_t offset,size; B *data;} upload={a,0,mappedSize,address(mapped)};
     checkedGL(124,(uint64_t)&upload,0,0,0,0);
