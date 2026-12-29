@@ -686,7 +686,7 @@ static int graphics(const char *name, U *result) {
   // ABC cycles three 16x16 BGRA readback buffers for automatic gain.
   // Keep their backing bytes in i386 memory so no host pointer reaches ABC.
   static U packId,packNames[8],packAddr;
-  if(shooter==VF5FS && (same(name,"glGetCompressedTexImage") || same(name,"glGetTexImage"))){
+  if((shooter==VF5FS || shooter==VF5R) && (same(name,"glGetCompressedTexImage") || same(name,"glGetTexImage"))){
     // Only tightly packed 2D readbacks to guest memory. Query the bound
     // mip level before handing the compatibility driver a destination.
     if(packId || glInt(0x88ed) || (a!=0xde1 && (a<0x8515 || a>0x851a)) ||
@@ -837,7 +837,7 @@ arraysAndDraw:
   static U captured[29];
   // SBXX draws overlays inside glPushClientAttrib / glPopClientAttrib.
   // Restore the emulated array state alongside the driver's saved pointers.
-  if(shooter==VF5FS && !testBoot && (same(name,"glPushClientAttrib") || same(name,"glPopClientAttrib"))){
+  if((shooter==VF5FS || shooter==VF5R) && !testBoot && (same(name,"glPushClientAttrib") || same(name,"glPopClientAttrib"))){
     typedef struct {
       U mask,unit,clients,ready,enabled,vertex,index,configured,base,format,stride,size;
       Client arrays[29];U captured[29];
