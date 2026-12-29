@@ -160,35 +160,6 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
-  if(shooter==VF5FS){
-    static U vp,fpId,hashes[8192];
-    if(op==1243){
-      U *args=(U*)ptr;
-      if(args[0]==0x8620)vp=args[1];else fpId=args[1];
-    }
-    if(op==1267){
-      U *args=(U*)ptr,id=args[0]==0x8620?vp:fpId;
-      if(id<8192)hashes[id]=crc32(*(B**)(ptr+16),args[2]);
-    }
-    if((boot.frames==2001 || boot.frames==2050) && activeFbo==3 && (op==170 || op==168 || op==899 || op==129 || op==855)){
-      uint64_t ret=gpu(op,ptr,b,c,d,e);
-      static U old[6];
-      U pixel[6]={0};
-      if(!glInt(0x88ed) && !glInt(0xd02) && !glInt(0xd03) && !glInt(0xd04)){
-        struct {U x,y,w,h,format,type;U *p;} read={510,270,1,1,0x1908,0x1406,pixel};
-        gpu(217,(uint64_t)&read,0,0,0,0);
-        read.format=0x1902;read.p=pixel+4;
-        gpu(217,(uint64_t)&read,0,0,0,0);
-        for(U i=0;i<5;i++)if(pixel[i]!=old[i]){
-          U row[18]={0xf5000007,boot.frames,glCalls,op,get(sp),vp,fpId,vp<8192?hashes[vp]:0,fpId<8192?hashes[fpId]:0};
-          memcpy(old,pixel,20);memcpy(row+9,pixel,20);
-          if(op==170 || op==168)memcpy(row+14,(U*)ptr,12);
-          memcpy(boot.log[boot.logCount++%48],row,sizeof row);break;
-        }
-      }
-      return ret;
-    }
-  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
@@ -841,7 +812,7 @@ arraysAndDraw:
   // For client arrays hold only a guest offset and format until the draw.
   typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
   static Client arrays[29];
-  static U captured[29];
+  static U captured[29],profile[29][6];
   // SBXX draws overlays inside glPushClientAttrib / glPopClientAttrib.
   // Restore the emulated array state alongside the driver's saved pointers.
   if(shooter==VF5FS && !testBoot && (same(name,"glPushClientAttrib") || same(name,"glPopClientAttrib"))){
@@ -883,6 +854,7 @@ arraysAndDraw:
     Client *t=arrays+id;t->base=0;
     if(MIXED_ARRAYS){
       captured[id]=vertexBuffer;
+      if(shooter==VF5FS)for(U k=0;k<6;k++)profile[id][k]=get(sp+4+4*k);
       if(vertexBuffer)ghostReady|=1u<<id;
       else ghostReady&=~(1u<<id);
     }
@@ -958,6 +930,32 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(MIXED_ARRAYS)syncGhostArrays();
+    if(shooter==VF5FS&&boot.frames==2050&&activeFbo==3&&pointerOp&&b==1173){
+      static U once;
+      if(!once++){
+        U row[24]={0xf5000008,high,indexBuffer,vertexBuffer,ghostClients,ghostReady,ghostEnabled};
+        if(indexBuffer)memcpy(row+7,indices,64);
+        memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+        for(U i=0;i<29;i++)if(ghostClients&(1u<<i)){
+          U item[24]={0xf5000009,i,captured[i],arrays[i].base};
+          memcpy(item+4,profile[i],24);
+          memcpy(boot.log[boot.logCount++%48],item,sizeof item);
+        }
+        if(captured[28]){
+          U bind[]={0x8892,captured[28]},cap=0;
+          checkedGL(104,(uint64_t)bind,0,0,0,0);
+          struct {U target,pname;U *value;} query={0x8892,0x8764,&cap};
+          checkedGL(385,(uint64_t)&query,0,0,0,0);
+          for(U j=0;j<12&&cap>=(j+1)*88;j++){
+            U item[24]={0xf500000a,cap};
+            struct {U target;uint64_t off,size;U *dst;} read={0x8892,j*88,88,item+2};
+            checkedGL(387,(uint64_t)&read,0,0,0,0);
+            memcpy(boot.log[boot.logCount++%48],item,sizeof item);
+          }
+          bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
+        }
+      }
+    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
