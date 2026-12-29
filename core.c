@@ -276,7 +276,12 @@ static int startGame(void) {
       put(0x8bb27e0+4*i,i<2?0x8bb26fc:0x8bb2710);
     }
   }
-  if(shooter==VF5R)put(0x89a7094,0x3ffffffc);
+  if(shooter==VF5R){
+    put(0x89a7094,0x3ffffffc);
+    put(0x89a6d78,44);put(0x89a6f80,48);
+    put(0x89a70ac,0x89a6f8c);put(0x89a70b0,0x89a6fa0);
+    put(0x89a6fdc,0x89a6d84);put(0x89a6fe0,0x89a6d98);
+  }
   sp = STACK + sizeof stack - 64;
   int passTest=testBoot && shooter!=VT3 && shooter!=OR2;
   put(sp, passTest ? 2 : 1);

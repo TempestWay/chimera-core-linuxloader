@@ -55,13 +55,14 @@ static int streamIO(const char *name,U *result){
       put(0x85f7c2c,0x85f77a4);put(0x85f7c30,0x85f77b8);
     }
     if(shooter==VF5R){
-      // basic_ostringstream: virtual basic_ios at +32.
-      put(0x89a6d78,32);
+      // basic_ostringstream: virtual basic_ios at +44.
+      put(0x89a6d78,44);
       put(0x89a6fdc,0x89a6d84);put(0x89a6fe0,0x89a6d98);
     }
     if(shooter==VT3 && !testBoot){
       // vt3_Lindbergh inlines the i386 ifstream constructor using its VTT.
-      put(0x84e7978,144);
+      put(0x84e7978,144);put(0x84e7950,92);
+      put(0x84e7ad4,0x84e795c);put(0x84e7ad8,0x84e7970);
       put(0x84e7a34,0x84e7984);put(0x84e7a38,0x84e7998);
     }
     if(shooter==VF5FS || shooter==VF5R){
@@ -84,7 +85,7 @@ static int streamIO(const char *name,U *result){
     *result=b&255;return 1;
   }
   // VF5 uses the older GLIBCPP layout: a string at stringbuf+80.
-  if(shooter==VF5 && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
+  if((shooter==VF5 || shooter==VT3) && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
     return vfStringBuffer(a,b);
   }
   if(shooter==VF5 && same(name,"_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")){
@@ -105,24 +106,11 @@ static int streamIO(const char *name,U *result){
     }
     return 1;
   }
-  if(shooter==VF5R){
-    // SBQU uses an older libstdc++ ABI. The virtual ios starts at +32.
-    if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEC1")){
-      put(0x89a6d78,32);put(0x89a6fdc,0x89a6d84);put(0x89a6fe0,0x89a6d98);
-      put(a,0x89a6d84);put(a+32,0x89a6d98);put(a+52,0);
-      for(U i=4;i<28;i+=4)put(a+i,0);
-      assign(a+28,0,0,0);*result=a;return 1;
-    }
-    if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED1")||same(name,"_ZNSoD1Ev"))return 1;
-    if(same(name,"_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv")){
-      assign(a,get(b+28),strsize(b+28),0);*result=a;return 1;
-    }
-  }
-  if(shooter==VF5FS){
+  if(shooter==VF5FS || shooter==VF5R){
     // i386 ostringstream: streambuf at +4, string at +40, ios at +44.
     if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEC1")){
-      put(a,0x8bb2504);put(a+44,0x8bb2518);put(a+64,0);
-      put(a+4,0x8bb2618);
+      put(a,shooter==VF5R?0x89a6d84:0x8bb2504);put(a+44,shooter==VF5R?0x89a6d98:0x8bb2518);put(a+64,0);
+      put(a+4,shooter==VF5R?0x89a6e80:0x8bb2618);
       for(U i=8;i<36;i+=4)put(a+i,0);
       put(a+36,b|16);assign(a+40,0,0,0);*result=a;return 1;
     }
@@ -164,7 +152,7 @@ static int streamIO(const char *name,U *result){
       }
       *result=a;return 1;
     }
-    U obj=a+(shooter==VF5?84:shooter==VF5R?28:40);
+    U obj=a+(shooter==VF5?84:40);
     if(shooter==VF5 && get(a)!=0x85f7bac)return 0;
     if(writeBytes){
       if(n && !glSpan(b,n))return 0;
@@ -186,7 +174,6 @@ static int streamIO(const char *name,U *result){
     if(shooter==VF5){
       put(a+32,p);put(a+36,end);put(a+40,end);*result=a;return 1;
     }
-    if(shooter==VF5R){put(a+20,p);put(a+24,end);*result=a;return 1;}
     put(a+8,p);put(a+12,p);put(a+16,end);
     put(a+20,p);put(a+24,end);put(a+28,end);
     *result=a;return 1;
@@ -231,14 +218,20 @@ static int streamIO(const char *name,U *result){
     put(s->ios,0x8bb2710);put(s->ios+20,0);*result=self;return 1;
   }
   if(shooter==VF5R && string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1")){
-    U p=get(b),size=strsize(b);
+    int fromString=prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1ERKSs");
+    U p=fromString?get(b):0,size=fromString?strsize(b):0;
+    if(!fromString){assign(self+44,0,0,0);p=get(self+44);}
     if(size>1048576 || !glSpan(p,size+1))return 0;
-    *s=(InputStream){self,self+36,p,size,0};
-    put(0x89a70ac,0x89a6f8c);put(0x89a70b0,0x89a6fa0);
-    put(0x89a6f80,36);put(self,0x89a6f8c);put(self+4,0);
+    *s=(InputStream){self,self+48,p,size,0};
+    put(self,0x89a6f8c);put(self+4,0);put(self+8,0x89a6e80);
     put(self+12,p);put(self+16,p);put(self+20,p+size);
-    put(self+24,0);put(self+28,0);put(self+32,0);
+    put(self+24,0);put(self+28,0);put(self+32,0);put(self+40,(fromString?n:b)|8);put(self+44,p);
     put(s->ios,0x89a6fa0);put(s->ios+20,0);*result=self;return 1;
+  }
+  if(shooter==VF5R && s->self==self && prefix(name,"_ZNSi") && get(a)==0x89a6f8c && get(a+44)!=s->data){
+    U p=get(a+44),size=strsize(a+44);
+    if(!glSpan(p,size+1) || size>1048576)return 0;
+    s->data=p;s->size=size;s->pos=0;
   }
   if(string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC2")){
     // C2 receives the VTT before the string. Inline str() reads the
