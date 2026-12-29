@@ -200,7 +200,7 @@ static int streamIO(const char *name,U *result){
     if(streams[i].self==self){s=streams+i;break;}
     if(!streams[i].self && !s)s=streams+i;
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
      (!s || s->self!=self)){*result=0;return 1;}
   if(!s||!self)return 0;
   if(open){
@@ -250,7 +250,7 @@ static int streamIO(const char *name,U *result){
     put(self+24,0);put(self+28,0);put(self+32,0);put(self+44,p);
     put(s->ios+20,0);return 1;
   }
-  if(shooter==VF5FS && s->self!=self && prefix(name,"_ZNSi") && glSpan(a,8) && glSpan(get(a)-12,4)){
+  if((shooter==VF5FS || shooter==VF5R) && s->self!=self && prefix(name,"_ZNSi") && glSpan(a,8) && glSpan(get(a)-12,4)){
     U delta=get(get(a)-12),ios=a+delta;
     if(delta<8 || delta>512 || !glSpan(ios,124))return 0;
     U buf=get(ios+120);
@@ -265,7 +265,7 @@ static int streamIO(const char *name,U *result){
     if(file)releaseBlock(s->data);
     s->self=0;return 1;
   }
-  if(shooter==VF5FS){
+  if(shooter==VF5FS || shooter==VF5R){
     if(same(name,"_ZNSi3getERc") || same(name,"_ZNSi4peekEv")){
       int peek=same(name,"_ZNSi4peekEv");
       put(a+4,0);
@@ -314,7 +314,7 @@ static int streamIO(const char *name,U *result){
     if(take<n)put(s->ios+20,6);
     return 1;
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_")){
     // Formatted char extraction reads one separator, skipping whitespace.
     if(!glSpan(b,1))return 0;
     while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
@@ -330,7 +330,7 @@ static int streamIO(const char *name,U *result){
     put(s->ios+20,s->pos==first?6:s->pos==s->size?2:0);
     return 1;
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSi7getlineEPcic")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZNSi7getlineEPcic")){
     U start=s->pos;
     if(!n || n>1048576 || !glSpan(b,n))return 0;
     while(s->pos<s->size && s->pos-start<n-1 && *address(s->data+s->pos)!=(B)boot.args[3])s->pos++;
@@ -367,8 +367,8 @@ static int streamIO(const char *name,U *result){
     if(*address(p)=='.'){p++;while((U)(*address(p)-48)<10){step*=0.1;v+=step*(*address(p++)-48);}}
     if(start==p)put(s->ios+20,4);
     else if(name[9]=='b')*address(b)=v!=0;
-    else if((shooter==VF5 || shooter==VF5FS) && name[9]=='d')write64(b,neg?-v:v);
-    else if((shooter==VF5 || shooter==VF5FS) && (name[9]=='s'||name[9]=='t')){
+    else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && name[9]=='d')write64(b,neg?-v:v);
+    else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && (name[9]=='s'||name[9]=='t')){
       U val=neg?0u-(U)v:(U)v;*address(b)=val;*address(b+1)=val>>8;
     }
     else put(b,name[9]=='f'?bits(neg?-v:v):(neg?0u-(U)v:(U)v));

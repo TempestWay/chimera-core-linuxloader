@@ -368,7 +368,23 @@ static int runtime(const char *name) {
       if(!glSpan(a+i,4))return 0;
       if(*address(a+i)==(B)b){result=a+i;break;}
     }
-  }else if((shooter==LGJ || shooter==LGJSP) && IS("cgCreateProgram")){
+  }else if(shooter==VT3 && IS("cgCreateProgram")){
+    // SBKX uses Cg source, not the precompiled Jungle programs.
+    // Basic compatibility passes for position, vertex color and texture.
+    static const char vp[]="!!ARBvp1.0\nOPTION ARB_position_invariant;\n"
+        "MOV result.color, vertex.color;\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
+    static const char fp[]="!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\n"
+        "MUL result.color, c, fragment.color;\nEND\n";
+    U profile=boot.args[3];
+    if(profile!=6150 && profile!=7000)return 0;
+    U size=profile==6150?sizeof vp:sizeof fp;
+    result=allocateBlock(size);
+    if(!result)return 0;
+    memcpy(address(result),profile==6150?vp:fp,size);
+  }else if(shooter==VT3 && IS("cgIsProgramCompiled"))result=a!=0;
+  else if(shooter==VT3 && IS("cgGetProgramString"))result=a;
+  else if(shooter==VT3 && IS("cgDestroyProgram")){if(a)releaseBlock(a);}
+  else if((shooter==LGJ || shooter==LGJSP) && IS("cgCreateProgram")){
     // Both Jungle releases include ARB programs alongside the Cg sources.
     // Expose the matching ZIP entry as a guest-owned program string.
     char path[136];U len=0;
@@ -1343,6 +1359,14 @@ static int runtime(const char *name) {
       U diff=*address(p+i)-*address(q+i);
       if(diff){result=diff;break;}
     }
+  } else if (shooter==VF5R && IS("_ZNKSs7compareERKSs")){
+    U left=strsize(a),right=strsize(b),p=get(a),q=get(b);
+    if((left && !glSpan(p,left)) || (right && !glSpan(q,right)))return 0;
+    result=left-right;
+    for(U i=0;i<left && i<right;i++){
+      U diff=*address(p+i)-*address(q+i);
+      if(diff){result=diff;break;}
+    }
   } else if (IS("_ZNKSs7compareEPKc")) {
     U p = get(a);
     for (U i = 0; i < 1048576; i++) {
@@ -1815,6 +1839,6 @@ static int runtime(const char *name) {
   r[0] = result;
   ip = pop();
   if(shooter==VF5 && (IS("mallinfo") || IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")))sp+=4;
-  if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv") || (shooter==VF5FS && IS("_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv"))))sp+=4;
+  if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv") || ((shooter==VF5FS || shooter==VF5R) && IS("_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv"))))sp+=4;
   return 1;
 }
