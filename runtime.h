@@ -380,13 +380,19 @@ static int runtime(const char *name) {
   }else if(shooter==VT3 && IS("cgCreateProgram")){
     // SBKX uses Cg source, not the precompiled Jungle programs.
     // Basic compatibility passes for position, vertex color and texture.
-    static const char vp[]="!!ARBvp1.0\n"
-        "#var float4 _Input.Position : $vin.POSITION : POSITION : 0 : 1\n"
+    // The 640x480 test executable uploads a row-major projection.
+    // The widescreen game uses the standard GL column order for sprites.
+    #define VT_SPRITE_HEAD "!!ARBvp1.0\n" \
+        "#var float4 _Input.Position : $vin.POSITION : POSITION : 0 : 1\n" \
         "#var float2 _Input.TexCoord0 : $vin.TEXCOORD0 : TEXCOORD0 : 0 : 1\n"
-        "PARAM m[4] = { state.matrix.projection };\n"
-        "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
-        "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
-        "MOV result.color, vertex.color;\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
+    #define VT_SPRITE_BODY \
+        "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n" \
+        "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n" \
+        "MOV result.color, vertex.color;\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n"
+    static const char vp[]=VT_SPRITE_HEAD "PARAM m[4] = { state.matrix.projection };\n" VT_SPRITE_BODY;
+    static const char testVP[]=VT_SPRITE_HEAD "PARAM m[4] = { state.matrix.projection.transpose };\n" VT_SPRITE_BODY;
+    #undef VT_SPRITE_HEAD
+    #undef VT_SPRITE_BODY
     static const char fx[]="!!ARBvp1.0\n"
         "#var float4x4 g_transform_mat :  : c[0], 4 : -1 : 1\n"
         "PARAM m[4] = {program.local[0..3]};\n"
@@ -467,7 +473,7 @@ static int runtime(const char *name) {
     int post=scene && gsFind(address(n),address(n)+length(n),"g_off") && !gsFind(address(n),address(n)+length(n),"g_transform_mat");
     const B *src=address(n),*end=src+length(n);
     int weights=scene && !post ? (gsFind(src,end,"VERTEX_BLEND (4)")?4:gsFind(src,end,"VERTEX_BLEND (2)")?2:0):0;
-    const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?vp:fp;
+    const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?(testBoot?testVP:vp):fp;
     // Untextured materials use their own color, never the last atlas.
     static const char colorFP[]="!!ARBfp1.0\nMOV result.color, program.local[0];\nEND\n";
     static const char lightFP[]="!!ARBfp1.0\nTEMP t;\nTEX t, fragment.texcoord[0], texture[1], 2D;\n"
