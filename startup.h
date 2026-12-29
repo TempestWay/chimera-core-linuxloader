@@ -288,8 +288,11 @@ static void step(void) {
   if(shooter==VT3 && !testBoot && (ip==0x8272127 || ip==0x8272b34)){
     *address(0x88d4850)=1;*address(0x88d48f0)=1;*address(0x88d4900)=1;
   }
-  if(shooter==VT3 && testBoot && ip==0x804d875){
-    boot.glArg=get(0x85c0e80);boot.glRet=get(0x85c52c0);
+  if(shooter==VT3 && ((testBoot && (ip==0x804d875 || ip==0x804d856 || ip==0x804d85d)) ||
+     (!testBoot && (ip==0x8271fbb || ip==0x8271fbf || ip==0x8272127 || ip==0x8272233 || ip==0x8271fce || ip==0x827ae33 || ip==0x827ae0d || ip==0x8272b34)))){
+    U row[]={0x73100001,ip,r[0],r[3],r[6],get(testBoot?0x85c0e80:0x88bbe60),
+      get(testBoot?0x85c52c0:0x8534050),get(sp),get(sp+4)};
+    memcpy(boot.log[boot.logCount++%48],row,sizeof row);
   }
   // Initialize the event pool before a nested input worker can consume it.
   if(shooter==VT3 && !testBoot && (ip==0x826b9e2 || ip==0x826b914 || ip==0x826bc33)){
