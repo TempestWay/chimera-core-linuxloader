@@ -283,6 +283,9 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
+  // The compatibility fragment program samples the diffuse map or
+  // the compositing base from unit zero. Supply the missing Cg bindings.
+  if(shooter==VT3 && !testBoot && (ip==0x81aa0f5 || ip==0x81ac623))r[0]=0;
   if(shooter==VT3 && !testBoot && ip==0x81a9ec0){
     // The matrix binding is a pointer to four byte-sized register indices.
     put(CAB_SYS+0x77a0,0x03020100);put(r[5]-0x1c,CAB_SYS+0x77a0);
