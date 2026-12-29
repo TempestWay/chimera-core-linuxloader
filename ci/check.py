@@ -8,7 +8,7 @@ with zipfile.ZipFile("build/linuxloader.chimeraCore") as z:
     assert cfg["kind"]=="game" and cfg["systemNames"][cfg["systemId"]]=="After Burner Climax (1.0 Rev. A)"
     assert cfg["machineSetting"]=="game"
     machines={m["id"]:m for m in cfg["machines"]}
-    assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4","HOTD4SP","HOTDEX","LGJ","LGJSP","OR2","VF5","VF5FS","VF5R","VT3"}
+    assert set(machines)==set(cfg["systemNames"])=={"ABCLIMAX","GSEVO","RAMBO","HOTD4","HOTD4SP","HOTDEX","LGJ","LGJSP","OR2","VF5","VF5FS","VF5R"}
     assert machines["ABCLIMAX"]["input"]["name"]=="Flight"
     assert [m["label"] for m in cfg["machines"]]==sorted(cfg["systemNames"].values(),key=str.casefold)
     for key,width in (("LGJ",1360),("LGJSP",1024),("HOTD4SP",1024),("HOTDEX",1360)):

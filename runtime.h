@@ -188,14 +188,6 @@ static int runtime(const char *name) {
   }else if(PAD_GAME && IS("XF86VidModeGetModeLine")){
     cabinetMode((CAB_SYS+0x60b0),(CAB_SYS+0x60b4));
     put(n,get(CAB_SYS+0x6000));memcpy(address(boot.args[3]),address(CAB_SYS+0x6004),36);result=1;
-  }else if(shooter==VT3 && IS("open") && (pathIs(a,"/dev/tts/0") || pathIs(a,"/dev/tts/1"))){
-    result=88+(*address(a+9)-'0');
-  }else if(shooter==VT3 && (a==88 || a==89) && (IS("read") || IS("write") || IS("tcflush") || IS("close") || IS("fcntl"))){
-    // No contactless card inserted. The arcade controls are on JVS.
-    result=IS("write")?n:0;
-  }else if(shooter==VT3 && IS("select") && (a==89 || a==90)){
-    if(b && glSpan(b,12))memset(address(b),0,12);
-    result=0;
   }else if(shooter==OR2 && IS("open") && (pathIs(a,"/dev/tts/0") || pathIs(a,"/dev/tts/1"))){
     result=88+(*address(a+9)-'0');
   }else if(shooter==OR2 && (a==88 || a==89) && (IS("read")||IS("write")||IS("ioctl")||
@@ -274,7 +266,6 @@ static int runtime(const char *name) {
     put(boot.args[3],value);
   }else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
   else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/mwlogo"))mediaLogo=1;
-  else if(shooter==VT3 && IS("utime") && pathIs(a,"/var/tmp/warning"))result=0;
   else if(shooter==LGJSP && (IS("utime")||IS("unlink")||IS("remove")||IS("creat")) && pathIs(a,"/var/tmp/seatini")){
     if(IS("utime"))result=seatInitialized?0:~0u;
     else if(IS("creat")){
@@ -377,117 +368,7 @@ static int runtime(const char *name) {
       if(!glSpan(a+i,4))return 0;
       if(*address(a+i)==(B)b){result=a+i;break;}
     }
-  }else if(shooter==VT3 && IS("cgCreateProgram")){
-    // SBKX uses Cg source, not the precompiled Jungle programs.
-    // Basic compatibility passes for position, vertex color and texture.
-    // The 640x480 test executable uploads a row-major projection.
-    // The widescreen game uses the standard GL column order for sprites.
-    #define VT_SPRITE_HEAD "!!ARBvp1.0\n" \
-        "#var float4 _Input.Position : $vin.POSITION : POSITION : 0 : 1\n" \
-        "#var float2 _Input.TexCoord0 : $vin.TEXCOORD0 : TEXCOORD0 : 0 : 1\n"
-    #define VT_SPRITE_BODY \
-        "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n" \
-        "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n" \
-        "MOV result.color, vertex.color;\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n"
-    static const char vp[]=VT_SPRITE_HEAD "PARAM m[4] = { state.matrix.projection };\n" VT_SPRITE_BODY;
-    static const char testVP[]=VT_SPRITE_HEAD "PARAM m[4] = { state.matrix.projection.transpose };\n" VT_SPRITE_BODY;
-    #undef VT_SPRITE_HEAD
-    #undef VT_SPRITE_BODY
-    static const char fx[]="!!ARBvp1.0\n"
-        "#var float4x4 g_transform_mat :  : c[0], 4 : -1 : 1\n"
-        "PARAM m[4] = {program.local[0..3]};\n"
-        "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
-        "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
-        "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
-    static const char skin2[]=
-        "!!ARBvp1.0\n"
-        "PARAM m[4] = {program.local[0..3]};\n"
-        "PARAM bones[210] = {program.local[4..213]};\n"
-        "ADDRESS idx;\n"
-        "TEMP p, q, k;\n"
-        "MOV p, {0,0,0,1};\n"
-        "MUL k.x, vertex.attrib[9].y, {765.03}.x;\n"
-        "ARL idx.x, k.x;\n"
-        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
-        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
-        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
-        "MAD p.xyz, q, vertex.attrib[9].z, p;\n"
-        "MUL k.x, vertex.attrib[9].w, {765.03}.x;\n"
-        "ARL idx.x, k.x;\n"
-        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
-        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
-        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
-        "MAD p.xyz, q, vertex.attrib[9].x, p;\n"
-        "DP4 result.position.x, m[0], p;\n"
-        "DP4 result.position.y, m[1], p;\n"
-        "DP4 result.position.z, m[2], p;\n"
-        "DP4 result.position.w, m[3], p;\n"
-        "MOV result.color, {1,1,1,1};\n"
-        "MOV result.texcoord[0], vertex.attrib[8];\n"
-        "END\n";
-    static const char skin4[]=
-        "!!ARBvp1.0\n"
-        "PARAM m[4] = {program.local[0..3]};\n"
-        "PARAM bones[210] = {program.local[4..213]};\n"
-        "ADDRESS idx;\n"
-        "TEMP p, q, k;\n"
-        "MOV p, {0,0,0,1};\n"
-        "MUL k.x, vertex.attrib[9].y, {765.03}.x;\n"
-        "ARL idx.x, k.x;\n"
-        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
-        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
-        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
-        "MAD p.xyz, q, vertex.attrib[9].z, p;\n"
-        "MUL k.x, vertex.attrib[9].w, {765.03}.x;\n"
-        "ARL idx.x, k.x;\n"
-        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
-        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
-        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
-        "MAD p.xyz, q, vertex.attrib[9].x, p;\n"
-        "MUL k.x, vertex.attrib[10].y, {765.03}.x;\n"
-        "ARL idx.x, k.x;\n"
-        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
-        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
-        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
-        "MAD p.xyz, q, vertex.attrib[10].z, p;\n"
-        "MUL k.x, vertex.attrib[10].w, {765.03}.x;\n"
-        "ARL idx.x, k.x;\n"
-        "DP4 q.x, bones[idx.x], vertex.attrib[0];\n"
-        "DP4 q.y, bones[idx.x+1], vertex.attrib[0];\n"
-        "DP4 q.z, bones[idx.x+2], vertex.attrib[0];\n"
-        "MAD p.xyz, q, vertex.attrib[10].x, p;\n"
-        "DP4 result.position.x, m[0], p;\n"
-        "DP4 result.position.y, m[1], p;\n"
-        "DP4 result.position.z, m[2], p;\n"
-        "DP4 result.position.w, m[3], p;\n"
-        "MOV result.color, {1,1,1,1};\n"
-        "MOV result.texcoord[0], vertex.attrib[8];\n"
-        "END\n";
-    static const char fp[]="!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\n"
-        "MUL result.color, c, fragment.color;\nEND\n";
-    U profile=boot.args[3];
-    if(profile!=6150 && profile!=7000)return 0;
-    static const char quad[]="!!ARBvp1.0\nMOV result.position, vertex.position;\n"
-        "MOV result.color, {1,1,1,1};\nMAD result.texcoord[0], vertex.position, {0.5,0.5,0,0}, {0.5,0.5,0,1};\nEND\n";
-    int scene=get(sp)==0x81aec35 && profile==6150;
-    int post=scene && gsFind(address(n),address(n)+length(n),"g_off") && !gsFind(address(n),address(n)+length(n),"g_transform_mat");
-    const B *src=address(n),*end=src+length(n);
-    int weights=scene && !post ? (gsFind(src,end,"VERTEX_BLEND (4)")?4:gsFind(src,end,"VERTEX_BLEND (2)")?2:0):0;
-    const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?(testBoot?testVP:vp):fp;
-    // Untextured materials use their own color, never the last atlas.
-    static const char colorFP[]="!!ARBfp1.0\nMOV result.color, program.local[0];\nEND\n";
-    static const char lightFP[]="!!ARBfp1.0\nTEMP t;\nTEX t, fragment.texcoord[0], texture[1], 2D;\n"
-      "MUL result.color.xyz,t,program.local[0];\nMOV result.color.w,program.local[0].w;\nEND\n";
-    if(get(sp)==0x81aec35 && profile==7000 && gsFind(src,end,"g_diffuse_color") &&
-       !gsFind(src,end,"DIFFUSE_MAP (1)"))program=gsFind(src,end,"ILLUMINATION_MAP (1)")?lightFP:colorFP;
-    U size=1;while(program[size-1])size++;
-    result=allocateBlock(size);
-    if(!result)return 0;
-    memcpy(address(result),program,size);
-  }else if(shooter==VT3 && IS("cgIsProgramCompiled"))result=a!=0;
-  else if(shooter==VT3 && IS("cgGetProgramString"))result=a;
-  else if(shooter==VT3 && IS("cgDestroyProgram")){if(a)releaseBlock(a);}
-  else if((shooter==LGJ || shooter==LGJSP) && IS("cgCreateProgram")){
+  }else if((shooter==LGJ || shooter==LGJSP) && IS("cgCreateProgram")){
     // Both Jungle releases include ARB programs alongside the Cg sources.
     // Expose the matching ZIP entry as a guest-owned program string.
     char path[136];U len=0;
@@ -507,13 +388,6 @@ static int runtime(const char *name) {
     *address(result+size)=0;
   }else if((shooter==LGJ || shooter==LGJSP) && IS("cgGetProgramString"))result=a;
   else if((shooter==LGJ || shooter==LGJSP) && IS("cgDestroyProgram"))releaseBlock(a);
-  else if(shooter==VT3 && IS("cgGLGetLatestProfile"))result=a==8?6150:a==9?7000:6145;
-  else if(shooter==VT3 && IS("cgGLSetOptimalOptions")){}
-  else if(shooter==VT3 && IS("cgGLIsProfileSupported"))result=a==6150 || a==7000;
-  else if(shooter==VT3 && IS("cgGetProfileString")){
-    result=CAB_SYS+(a==6150?0x7560:0x7570);
-    memcpy(address(result),a==6150?"arbvp1":"arbfp1",7);
-  }
   else if(shooter && IS("cgGLIsProfileSupported"))
     result=(shooter==LGJ || shooter==LGJSP) && (a==6150 || a==7000 || (a>=7007 && a<=7009));
   else if(shooter && (IS("cgSetErrorCallback")||IS("cgGetError")||IS("cgDestroyContext"))){}
@@ -601,7 +475,7 @@ static int runtime(const char *name) {
   }
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VF5R || shooter==VF5 || shooter==VF5FS) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
@@ -849,7 +723,7 @@ static int runtime(const char *name) {
     if (!get(a))
       return 0;
     put(a, get(a) - 1);
-  } else if((shooter==LGJ || shooter==LGJSP || shooter==VT3) && IS("getenv") &&
+  } else if((shooter==LGJ || shooter==LGJSP) && IS("getenv") &&
             (pathIs(a,"TEA_DIR") || pathIs(a,"GLIBCPP_FORCE_NEW") || pathIs(a,"LD_LIBRARY_PATH"))){
     const char *env=pathIs(a,"TEA_DIR")?"/home/disk0":pathIs(a,"GLIBCPP_FORCE_NEW")?"1":
                     "/home/disk0/:/usr/local/ssound/final1.5/lib";
@@ -1105,7 +979,7 @@ static int runtime(const char *name) {
       "GL_ARB_multitexture GL_ARB_vertex_buffer_object GL_ARB_vertex_program "
       "GL_ARB_fragment_program GL_EXT_texture_compression_s3tc GL_EXT_framebuffer_object "
       "GL_ARB_shader_objects GL_ARB_vertex_shader GL_ARB_fragment_shader GL_ARB_texture_rectangle"};
-    if((shooter==LGJ || shooter==LGJSP || shooter==VT3 || shooter==VF5FS) && a==0x1f03){
+    if((shooter==LGJ || shooter==LGJSP || shooter==VF5FS) && a==0x1f03){
       const char extra[]=" GL_ARB_depth_texture GL_ARB_shadow GL_ARB_texture_non_power_of_two"
         " GL_ARB_texture_float GL_ARB_half_float_pixel GL_EXT_packed_depth_stencil"
         " GL_EXT_texture_filter_anisotropic GL_NV_gpu_program_parameters";
@@ -1599,7 +1473,7 @@ static int runtime(const char *name) {
         if(c=='l'){isLong=1;c=*address(fmt++);}
       }
       if(!width || width>1048576)width=1048576;
-      if((shooter==VF5 || shooter==VF5FS || shooter==VF5R || shooter==VT3) && (c=='f'||c=='e'||c=='g')){
+      if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && (c=='f'||c=='e'||c=='g')){
         int neg=*address(src)=='-';
         if(neg || *address(src)=='+')src++;
         U digits=0,dot=0;double v=0,scale=1;
@@ -1631,7 +1505,7 @@ static int runtime(const char *name) {
         while(*address(src)>32 && src-start<width && src-start<1048576)src++;
         if(!glSpan(dst,src-start+1)||!glSpan(start,src-start))return 0;
         memcpy(address(dst),address(start),src-start);*address(dst+src-start)=0;
-      }else if((shooter==OR2 || shooter==VT3) && c=='0' && *address(fmt)=='8' && (*address(fmt+1)|32)=='x'){
+      }else if(shooter==OR2 && c=='0' && *address(fmt)=='8' && (*address(fmt+1)|32)=='x'){
         fmt+=2;
         U v=0;
         while(src-start<8){

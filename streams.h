@@ -59,15 +59,6 @@ static int streamIO(const char *name,U *result){
       put(0x89a6d78,44);
       put(0x89a6fdc,0x89a6d84);put(0x89a6fe0,0x89a6d98);
     }
-    if(shooter==VT3 && testBoot){
-      put(0x820add0,92);put(0x820aeec,0x820addc);put(0x820aef0,0x820adf0);
-    }
-    if(shooter==VT3 && !testBoot){
-      // vt3_Lindbergh inlines the i386 ifstream constructor using its VTT.
-      put(0x84e7978,144);put(0x84e7950,92);
-      put(0x84e7ad4,0x84e795c);put(0x84e7ad8,0x84e7970);
-      put(0x84e7a34,0x84e7984);put(0x84e7a38,0x84e7998);
-    }
     if(shooter==VF5FS || shooter==VF5R){
       put(a+12,0x1002);
       if(prefix(name,"_ZNSt9basic_ios"))put(a+120,b);
@@ -88,7 +79,7 @@ static int streamIO(const char *name,U *result){
     *result=b&255;return 1;
   }
   // VF5 uses the older GLIBCPP layout: a string at stringbuf+80.
-  if((shooter==VF5 || shooter==VT3) && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
+  if(shooter==VF5 && prefix(name,"_ZNSt15basic_stringbufIcSt11char_traitsIcESaIcEE17_M_stringbuf_init")){
     return vfStringBuffer(a,b);
   }
   if(shooter==VF5 && same(name,"_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")){
@@ -207,7 +198,7 @@ static int streamIO(const char *name,U *result){
     if(streams[i].self==self){s=streams+i;break;}
     if(!streams[i].self && !s)s=streams+i;
   }
-  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R || shooter==VT3) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
      (!s || s->self!=self)){*result=0;return 1;}
   if(!s||!self)return 0;
   if(open){

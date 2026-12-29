@@ -163,8 +163,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if(!PAD_GAME && gunGame && path[0]=='.' && path[1]=='.' && path[2]=='/')path+=3;
     char rooted[160];
     if(PAD_GAME){
-      const char *base=shooter==OR2?(testBoot?"or2g/disk0/JenTest/":"or2g/disk0/Jennifer/"):
-                       shooter==VT3?"vt3_Lindbergh/":"";
+      const char *base=shooter==OR2?(testBoot?"or2g/disk0/JenTest/":"or2g/disk0/Jennifer/"):"";
       const char *mount="/home/disk0/";
       U j=0;
       while(mount[j] && path[j]==mount[j])j++;
@@ -247,7 +246,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=MAX_ENTRIES+1+k;
       while(proc[k][len])len++;
     }
-    if((shooter==LGJ || shooter==LGJSP || shooter==VT3 || shooter==VF5FS) && same(path,"/proc/bus/pci/01/00.0")){
+    if((shooter==LGJ || shooter==LGJSP || shooter==VF5FS) && same(path,"/proc/bus/pci/01/00.0")){
       id=MAX_ENTRIES+5;len=sizeof pciCard;
     }
     if(gunGame && same(path,"/var/tmp/warning")){

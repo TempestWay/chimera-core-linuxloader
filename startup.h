@@ -283,54 +283,6 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
-  // The compatibility fragment program samples the diffuse map or
-  // the compositing base from unit zero. Supply the missing Cg bindings.
-  if(shooter==VT3 && !testBoot && (ip==0x81aa0f5 || ip==0x81ac623))r[0]=0;
-  // Lightmap-only surfaces have a single UV stream.
-  if(shooter==VT3 && !testBoot && ip==0x81aa108)r[0]=1;
-  if(shooter==VT3 && !testBoot && ip==0x81a9fd4){
-    put(CAB_SYS+0x77a4,0);put(r[5]-0x1c,CAB_SYS+0x77a4);
-  }
-  if(shooter==VT3 && !testBoot && ip==0x81a9ec0){
-    // The matrix binding is a pointer to four byte-sized register indices.
-    put(CAB_SYS+0x77a0,0x03020100);put(r[5]-0x1c,CAB_SYS+0x77a0);
-  }
-  if(shooter==VT3 && !testBoot && ip==0x81a9fb4){
-    for(U j=0;j<210;j++)*address(CAB_SYS+0x77b0+j)=4+j;
-    put(r[5]-0x1c,CAB_SYS+0x77b0);
-  }
-  // The .fx renderer has a separate layout from the Cg menu programs.
-  // Supply compatibility aliases only for fields present in this stream.
-  if(shooter==VT3 && !testBoot && ip==0x81ae8d4){
-    U layout=r[3],format=get(r[1]+0x2c);
-    if(glSpan(layout,32) && get(layout)==~0u){
-      put(layout,0);
-      if(format&0x20)put(layout+16,8);
-      if(format&0x200)put(layout+24,9);
-      if(format&0x400)put(layout+28,10);
-    }
-  }
-  // SBKX tests the Cg, vertex and fragment flags before constructing
-  // its default render target. Match the advertised ARB profiles.
-  if(shooter==VT3 && !testBoot && (ip==0x8272127 || ip==0x8272b34)){
-    *address(0x88d4850)=1;*address(0x88d48f0)=1;*address(0x88d4900)=1;
-  }
-  // Use the windowed GLX path instead of the embedded XF86 mode switch.
-  if(shooter==VT3 && testBoot && ip==0x804d838)put(0x85c0e80,get(0x85c0e80)&~64u);
-  if(shooter==VT3 && !testBoot && ip==0x827ae14){
-    put(0x88bbe60,get(0x88bbe60)&~64u);
-    put(0x88bbe68,VIDEO_W);put(0x88bbe6c,VIDEO_H);
-  }
-  // Initialize the event pool before a nested input worker can consume it.
-  if(shooter==VT3 && !testBoot && (ip==0x826b9e2 || ip==0x826b914 || ip==0x826bc33)){
-    U next=get(0x8533240);
-    if(next<0x850f240)put(0x8533240,0x850f240);
-  }
-  // The SBKX effects constructor needs the guest Cg manager even if
-  // the renderer did not request it when graphics was initialized.
-  if(shooter==VT3 && !testBoot && ip==0x81aeba8 && !get(0x8534054)){
-    *address(0x88d4850)=1;
-    push(ip);boot.pc=0x8272b34;return;
   }
   if(shooter==VF5FS && ip==FS_OFFLINE){boot.pc=pop();return;}
   if(shooter==VF5){
@@ -382,11 +334,11 @@ static void step(void) {
     static const U cabinet[][3]={
 #define CABINET(x) {x##_amDongleInit,x##_amDongleUpdate,x##_amDongleIsAvailable}
       CABINET(LGJ),CABINET(LGJSP),CABINET(HOTD4SP),CABINET(HOTDEX),CABINET(EXTEST),
-      CABINET(OR2),CABINET(VF5),CABINET(VF5FS),CABINET(VF5R),CABINET(VT3),CABINET(ORTEST),CABINET(VTTEST)
+      CABINET(OR2),CABINET(VF5),CABINET(VF5FS),CABINET(VF5R),CABINET(ORTEST)
 #undef CABINET
     };
     U idx=shooter==HOTDEX && testBoot?4:shooter-1;
-    if(PAD_GAME)idx=testBoot && shooter==OR2?10:testBoot && shooter==VT3?11:shooter;
+    if(PAD_GAME)idx=testBoot && shooter==OR2?9:shooter;
     const U *api=cabinet[idx];init=api[0];update=api[1];available=api[2];
   }
   if(!(gunGame && !rambo && !ghost && (!shooter || shooter==HOTD4SP) && testBoot) && (ip==init || ip==update || ip==available)){

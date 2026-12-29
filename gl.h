@@ -211,7 +211,7 @@ static int glSpan(U ptr,U n){
   return (n<=sizeof image && ptr-BASE<=sizeof image-n) ||
          (n<=sizeof stack && ptr-STACK<=sizeof stack-n);
 }
-#define MIXED_ARRAYS (ghost || shooter==OR2 || shooter==VT3 || ((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && !testBoot))
+#define MIXED_ARRAYS (ghost || shooter==OR2 || ((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && !testBoot))
 static U texUnit,ghostClients,ghostReady,ghostEnabled;
 // The guest can enable an array before supplying its pointer. Never
 // submit an enabled null client pointer to the host compatibility driver.
@@ -765,7 +765,7 @@ static int graphics(const char *name, U *result) {
   // GSE streams vertices through a write-only ARB mapping. Keep the
   // mapping in guest memory so a state never contains a driver pointer.
   static U mapped, mappedSize;
-  if(((a==0x8892 && (ghost || shooter==VF5R || shooter==VT3)) || (a==0x8893 && shooter==VT3)) && same(name,"glMapBufferARB")){
+  if(a==0x8892 && (ghost || shooter==VF5R) && same(name,"glMapBufferARB")){
     if(mapped || b!=0x88b9)return 0;
     struct {U target, pname; U *value;} query={a,0x8764,&mappedSize};
     mappedSize=0;
@@ -774,7 +774,7 @@ static int graphics(const char *name, U *result) {
     *result=mapped=allocateBlock(mappedSize);
     return mapped!=0;
   }
-  if(((a==0x8892 && (ghost || shooter==VF5R || shooter==VT3)) || (a==0x8893 && shooter==VT3)) && same(name,"glUnmapBufferARB")){
+  if(a==0x8892 && (ghost || shooter==VF5R) && same(name,"glUnmapBufferARB")){
     if(!mapped)return 0;
     struct {U target; uint64_t offset,size; B *data;} upload={a,0,mappedSize,address(mapped)};
     checkedGL(124,(uint64_t)&upload,0,0,0,0);
@@ -955,15 +955,6 @@ arraysAndDraw:
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
     U offset = get(sp + 4 + count * 4);
-    if(shooter==VT3 && pointerOp==170 && indexBuffer && (ghostEnabled&8192)){
-      U pos=0,uv=8;
-      for(U key=9;key<=10;key++)if(ghostEnabled&(1u<<(13+key)))gpu(173,(uint64_t)&key,0,0,0,0);
-      gpu(173,(uint64_t)&pos,0,0,0,0);
-      if(ghostEnabled&(1u<<21))gpu(173,(uint64_t)&uv,0,0,0,0);
-      struct {U mode,n,type;uint64_t offset;} draw={a,b,get(sp+12),offset};
-      checkedGL(170,(uint64_t)&draw,0,0,0,0);
-      glCalls++;return 1;
-    }
     if(MIXED_ARRAYS && pointerOp==170 && indexBuffer){
       U bind[]={0x8893,0};
       checkedGL(104,(uint64_t)bind,0,0,0,0);

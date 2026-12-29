@@ -46,9 +46,7 @@ with (out/"profile.h").open("a") as f:
                            ("VF5","VIRTUA_FIGHTER_5_SBLM"),
                            ("VF5FS","VIRTUA_FIGHTER_5_FINAL_SHOWDOWN_SBXX_REVB"),
                            ("VF5R","VIRTUA_FIGHTER_5_SBQU_R"),
-                           ("VT3","VIRTUA_TENNIS_3_SBKX_REVC"),
                            ("ORTEST","OUTRUN_2_SP_SDX_SBMB_REVA_TEST2"),
-                           ("VTTEST","VIRTUA_TENNIS_3_SBKX_REVC_TEST"),
                            ("ABC",profile),("HOTD4","THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC"),("RAMBO","RAMBO_SBQL"),("GSEVO","GHOST_SQUAD_EVOLUTION_SBNJ"),
                            ("LGJ","LETS_GO_JUNGLE_SBLU_REVA"),("LGJSP","LETS_GO_JUNGLE_SBNR_SPECIAL"),
                            ("HOTD4SP","THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB"),("HOTDEX","THE_HOUSE_OF_THE_DEAD_EX_SBRC"),
@@ -136,7 +134,7 @@ if (out/"core.wbx").stat().st_size > 4<<20:
 buttons = "Start Coin Service Test Gun Missile Climax Left Right Up Down Accelerate Slowdown".split()
 names = ["P1 "+x for x in buttons]
 cfg = dict(coreName="LinuxLoader",kind="game",systemId="ABCLIMAX",systemNames={"ABCLIMAX":"After Burner Climax (1.0 Rev. A)"},
-    version="0.10.0",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1536,4,4,8,32],
+    version="0.10.1",runsOn=["windows-x86_64"],romFile="rom",deterministic=False,memoryLayoutMiB=[1536,4,4,8,32],
     video=dict(glProfile="compatibility",drawEveryFrame=True,rebuildOnStateLoad=False,width=1360,height=768,vsyncNumerator=60,vsyncDenominator=1,getBgra="GetVideoBgra"),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get="GetAudio"),
     input=dict(name="Flight",buttons=names,axes=[],mnemonics=dict(zip(buttons,"SCVTGMXLRUDAB"))),
@@ -173,8 +171,7 @@ for key,title,width,height,kind,extra in [
     ("OR2","OutRun 2 SP SDX (Original music) (1.003)",800,480,"Driving","Left Right Accelerate Brake GearUp GearDown View"),
     ("VF5","Virtua Fighter 5 (1.004)",1280,768,"Fighting","Up Down Left Right Guard Punch Kick"),
     ("VF5FS","Virtua Fighter 5 Final Showdown (1.000 Ver. B Offline)",1280,768,"Fighting","Up Down Left Right Guard Punch Kick"),
-    ("VF5R","Virtua Fighter 5 R (1.001)",1280,768,"Fighting","Up Down Left Right Guard Punch Kick"),
-    ("VT3","Virtua Tennis 3 (1.0 Rev A)",1360,768,"Tennis","Up Down Left Right Topspin Slice Lob")]:
+    ("VF5R","Virtua Fighter 5 R (1.001)",1280,768,"Fighting","Up Down Left Right Guard Punch Kick")]:
     actions="Start Coin Service Test".split()+extra.split()
     controls=dict(name=kind,buttons=["P1 "+b for b in actions],axes=[],
                   mnemonics=dict(zip(actions,"SCVTLRABUDW" if key=="OR2" else "SCVTUDLRXYZ")))
