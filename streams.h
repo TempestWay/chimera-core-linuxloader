@@ -249,12 +249,13 @@ static int streamIO(const char *name,U *result){
     put(self+24,0);put(self+28,0);put(self+32,0);put(self+40,(fromString?n:b)|8);put(self+44,p);
     put(s->ios+120,self+8);put(s->ios,0x89a6fa0);put(s->ios+20,0);*result=self;return 1;
   }
-  if(shooter==VF5R && prefix(name,"_ZNSi") && get(a)==0x89a6ff4){
+  int extracting=prefix(name,"_ZNSi") || prefix(name,"_ZStrs") || prefix(name,"_ZSt7getline");
+  if(shooter==VF5R && extracting && get(a)==0x89a6ff4){
     U p=get(a+48),size=strsize(a+48);
     if(size>(8u<<20) || !glSpan(p,size+1))return 0;
     if(s->self!=a || s->data!=p)*s=(InputStream){a,a+52,p,size,0};
   }
-  if(shooter==VF5R && s->self==self && prefix(name,"_ZNSi") && get(a)==0x89a6f8c && get(a+44)!=s->data){
+  if(shooter==VF5R && s->self==self && extracting && get(a)==0x89a6f8c && get(a+44)!=s->data){
     U p=get(a+44),size=strsize(a+44);
     if(!glSpan(p,size+1) || size>(8u<<20))return 0;
     s->data=p;s->size=size;s->pos=0;
@@ -334,9 +335,10 @@ static int streamIO(const char *name,U *result){
     return 1;
   }
   if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_")){
-    // Formatted char extraction reads one separator, skipping whitespace.
+    // Respect noskipws when reading single characters from scene data.
     if(!glSpan(b,1))return 0;
-    while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
+    if(shooter!=VF5R || (get(s->ios+12)&0x1000))
+      while(s->pos<s->size && *address(s->data+s->pos)<=32)s->pos++;
     if(s->pos==s->size)put(s->ios+20,6);
     else *address(b)=*address(s->data+s->pos++);
     return 1;

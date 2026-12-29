@@ -398,7 +398,7 @@ static int runtime(const char *name) {
     U profile=boot.args[3];
     if(profile!=6150 && profile!=7000)return 0;
     static const char quad[]="!!ARBvp1.0\nMOV result.position, vertex.position;\n"
-        "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
+        "MOV result.color, {1,1,1,1};\nMAD result.texcoord[0], vertex.position, {0.5,0.5,0,0}, {0.5,0.5,0,1};\nEND\n";
     int scene=get(sp)==0x81aec35 && profile==6150;
     int post=scene && !gsFind(address(n),address(n)+length(n),"g_transform_mat");
     U size=post?sizeof quad:scene?sizeof fx:profile==6150?sizeof vp:sizeof fp;
