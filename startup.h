@@ -283,6 +283,13 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
+  // SBKX expects the Cg compiler's attribute table. The compatibility
+  // vertex program uses ARB aliases POSITION=0 and TEXCOORD0=8.
+  if(shooter==VT3 && !testBoot && (ip==0x8275376 || ip==0x8275426)){
+    U attr=r[5]-0x28;
+    if(get(attr+8)==~0u)put(attr+8,ip==0x8275376?0:8);
+    if(get(attr)==~0u)put(attr,ip==0x8275376?0:8);
+  }
   // SBKX tests the Cg, vertex and fragment flags before constructing
   // its default render target. Match the advertised ARB profiles.
   if(shooter==VT3 && !testBoot && (ip==0x8272127 || ip==0x8272b34)){
