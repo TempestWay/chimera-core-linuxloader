@@ -392,7 +392,7 @@ static int runtime(const char *name) {
         "PARAM m[4] = {program.local[0..3]};\n"
         "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
         "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
-        "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.texcoord[0];\nMOV result.texcoord[1], vertex.texcoord[3];\nEND\n";
+        "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
     static const char skin2[]=
         "!!ARBvp1.0\n"
         "PARAM m[4] = {program.local[0..3]};\n"
@@ -468,25 +468,10 @@ static int runtime(const char *name) {
     const B *src=address(n),*end=src+length(n);
     int weights=scene && !post ? (gsFind(src,end,"VERTEX_BLEND (4)")?4:gsFind(src,end,"VERTEX_BLEND (2)")?2:0):0;
     const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?vp:fp;
-    // SBKX stage surfaces can use an illumination map without any
-    // diffuse texture. Never reuse the previous material's atlas.
-    char material[512];
-    if(get(sp)==0x81aec35 && profile==7000 && gsFind(src,end,"g_diffuse_color")){
-      const char *parts[]={
-        "!!ARBfp1.0\nTEMP c,t;\nMOV c, program.local[0];\n",
-        gsFind(src,end,"DIFFUSE_MAP (1)")?
-          (gsFind(src,end,"DIFFUSE_MAP_UV_1 (1)")?
-          "TEX t, fragment.texcoord[1], texture[0], 2D;\nMUL c,c,t;\n":
-          "TEX t, fragment.texcoord[0], texture[0], 2D;\nMUL c,c,t;\n"):"",
-        gsFind(src,end,"ILLUMINATION_MAP (1)")?
-          (gsFind(src,end,"ILLUMINATION_MAP_UV_1 (1)")?
-          "TEX t, fragment.texcoord[1], texture[1], 2D;\nMUL c.xyz,c,t;\n":
-          "TEX t, fragment.texcoord[0], texture[1], 2D;\nMUL c.xyz,c,t;\n"):"",
-        "MOV result.color,c;\nEND\n"};
-      U k=0;
-      for(U i=0;i<4;i++)for(const char *t=parts[i];*t;t++)material[k++]=*t;
-      material[k]=0;program=material;
-    }
+    // Untextured materials use their own color, never the last atlas.
+    static const char colorFP[]="!!ARBfp1.0\nMOV result.color, program.local[0];\nEND\n";
+    if(get(sp)==0x81aec35 && profile==7000 && gsFind(src,end,"g_diffuse_color") &&
+       !gsFind(src,end,"DIFFUSE_MAP (1)"))program=colorFP;
     U size=1;while(program[size-1])size++;
     result=allocateBlock(size);
     if(!result)return 0;

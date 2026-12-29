@@ -957,7 +957,7 @@ arraysAndDraw:
     U offset = get(sp + 4 + count * 4);
     if(shooter==VT3 && pointerOp==170 && indexBuffer && (ghostEnabled&8192)){
       U pos=0,uv=8;
-      for(U key=9;key<=11;key++)if(ghostEnabled&(1u<<(13+key)))gpu(173,(uint64_t)&key,0,0,0,0);
+      for(U key=9;key<=10;key++)if(ghostEnabled&(1u<<(13+key)))gpu(173,(uint64_t)&key,0,0,0,0);
       gpu(173,(uint64_t)&pos,0,0,0,0);
       if(ghostEnabled&(1u<<21))gpu(173,(uint64_t)&uv,0,0,0,0);
       struct {U mode,n,type;uint64_t offset;} draw={a,b,get(sp+12),offset};
