@@ -765,7 +765,7 @@ static int graphics(const char *name, U *result) {
   // GSE streams vertices through a write-only ARB mapping. Keep the
   // mapping in guest memory so a state never contains a driver pointer.
   static U mapped, mappedSize;
-  if((ghost || shooter==VT3 || shooter==VF5R) && a==0x8892 && same(name,"glMapBufferARB")){
+  if(((a==0x8892 && (ghost || shooter==VF5R || shooter==VT3)) || (a==0x8893 && shooter==VT3)) && same(name,"glMapBufferARB")){
     if(mapped || b!=0x88b9)return 0;
     struct {U target, pname; U *value;} query={a,0x8764,&mappedSize};
     mappedSize=0;
@@ -774,7 +774,7 @@ static int graphics(const char *name, U *result) {
     *result=mapped=allocateBlock(mappedSize);
     return mapped!=0;
   }
-  if((ghost || shooter==VT3 || shooter==VF5R) && a==0x8892 && same(name,"glUnmapBufferARB")){
+  if(((a==0x8892 && (ghost || shooter==VF5R || shooter==VT3)) || (a==0x8893 && shooter==VT3)) && same(name,"glUnmapBufferARB")){
     if(!mapped)return 0;
     struct {U target; uint64_t offset,size; B *data;} upload={a,0,mappedSize,address(mapped)};
     checkedGL(124,(uint64_t)&upload,0,0,0,0);
