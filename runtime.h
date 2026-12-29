@@ -470,8 +470,10 @@ static int runtime(const char *name) {
     const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?vp:fp;
     // Untextured materials use their own color, never the last atlas.
     static const char colorFP[]="!!ARBfp1.0\nMOV result.color, program.local[0];\nEND\n";
+    static const char lightFP[]="!!ARBfp1.0\nTEMP t;\nTEX t, fragment.texcoord[0], texture[1], 2D;\n"
+      "MUL result.color.xyz,t,program.local[0];\nMOV result.color.w,program.local[0].w;\nEND\n";
     if(get(sp)==0x81aec35 && profile==7000 && gsFind(src,end,"g_diffuse_color") &&
-       !gsFind(src,end,"DIFFUSE_MAP (1)"))program=colorFP;
+       !gsFind(src,end,"DIFFUSE_MAP (1)"))program=gsFind(src,end,"ILLUMINATION_MAP (1)")?lightFP:colorFP;
     U size=1;while(program[size-1])size++;
     result=allocateBlock(size);
     if(!result)return 0;

@@ -286,6 +286,8 @@ static void step(void) {
   // The compatibility fragment program samples the diffuse map or
   // the compositing base from unit zero. Supply the missing Cg bindings.
   if(shooter==VT3 && !testBoot && (ip==0x81aa0f5 || ip==0x81ac623))r[0]=0;
+  // Lightmap-only surfaces have a single UV stream.
+  if(shooter==VT3 && !testBoot && ip==0x81aa108)r[0]=1;
   if(shooter==VT3 && !testBoot && ip==0x81a9fd4){
     put(CAB_SYS+0x77a4,0);put(r[5]-0x1c,CAB_SYS+0x77a4);
   }
