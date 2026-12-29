@@ -105,6 +105,19 @@ static int streamIO(const char *name,U *result){
     }
     return 1;
   }
+  if(shooter==VF5R){
+    // SBQU uses an older libstdc++ ABI. The virtual ios starts at +32.
+    if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEC1")){
+      put(0x89a6d78,32);put(0x89a6fdc,0x89a6d84);put(0x89a6fe0,0x89a6d98);
+      put(a,0x89a6d84);put(a+32,0x89a6d98);put(a+52,0);
+      for(U i=4;i<28;i+=4)put(a+i,0);
+      assign(a+28,0,0,0);*result=a;return 1;
+    }
+    if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEED1")||same(name,"_ZNSoD1Ev"))return 1;
+    if(same(name,"_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv")){
+      assign(a,get(b+28),strsize(b+28),0);*result=a;return 1;
+    }
+  }
   if(shooter==VF5FS){
     // i386 ostringstream: streambuf at +4, string at +40, ios at +44.
     if(prefix(name,"_ZNSt19basic_ostringstreamIcSt11char_traitsIcESaIcEEC1")){
@@ -118,8 +131,8 @@ static int streamIO(const char *name,U *result){
       assign(a,get(b+40),strsize(b+40),0);*result=a;return 1;
     }
   }
-  int writeBytes=shooter==VF5FS && same(name,"_ZNSo5writeEPKci");
-  int writeChar=shooter==VF5FS && (same(name,"_ZNSo3putEc") ||
+  int writeBytes=(shooter==VF5FS || shooter==VF5R) && same(name,"_ZNSo5writeEPKci");
+  int writeChar=(shooter==VF5FS || shooter==VF5R) && (same(name,"_ZNSo3putEc") ||
       (prefix(name,"_ZStlsISt") && !same(name,"_ZStlsISt11char_traitsIcEERSt13basic_ostreamIcT_ES5_PKc")));
   if(writeBytes||writeChar||prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
     if(shooter==VF5FS && get(a)==0x88ccacc){
@@ -151,7 +164,7 @@ static int streamIO(const char *name,U *result){
       }
       *result=a;return 1;
     }
-    U obj=a+(shooter==VF5?84:40);
+    U obj=a+(shooter==VF5?84:shooter==VF5R?28:40);
     if(shooter==VF5 && get(a)!=0x85f7bac)return 0;
     if(writeBytes){
       if(n && !glSpan(b,n))return 0;
@@ -173,6 +186,7 @@ static int streamIO(const char *name,U *result){
     if(shooter==VF5){
       put(a+32,p);put(a+36,end);put(a+40,end);*result=a;return 1;
     }
+    if(shooter==VF5R){put(a+20,p);put(a+24,end);*result=a;return 1;}
     put(a+8,p);put(a+12,p);put(a+16,end);
     put(a+20,p);put(a+24,end);put(a+28,end);
     *result=a;return 1;
