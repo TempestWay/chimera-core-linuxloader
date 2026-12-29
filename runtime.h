@@ -380,7 +380,10 @@ static int runtime(const char *name) {
   }else if(shooter==VT3 && IS("cgCreateProgram")){
     // SBKX uses Cg source, not the precompiled Jungle programs.
     // Basic compatibility passes for position, vertex color and texture.
-    static const char vp[]="!!ARBvp1.0\nPARAM m[4] = { state.matrix.projection.transpose };\n"
+    static const char vp[]="!!ARBvp1.0\n"
+        "#var float4 _Input.Position : $vin.POSITION : POSITION : 0 : 1\n"
+        "#var float2 _Input.TexCoord0 : $vin.TEXCOORD0 : TEXCOORD0 : 0 : 1\n"
+        "PARAM m[4] = { state.matrix.projection.transpose };\n"
         "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
         "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
         "MOV result.color, vertex.color;\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";

@@ -60,6 +60,48 @@ static int fileIO(const char *name, U *result, U guestSp) {
   static const char *const proc[]={"2.6.10_mvl40\n","78165360\n","ST3400832A\n"};
   static const char *const procPath[]={"/proc/sys/kernel/osrelease","/proc/ide/hdb/capacity","/proc/ide/hdb/model"};
   static int warning;
+  // SBQU enumerates files in the mounted game directory with glob64.
+  // A star is restricted to one path component and never reaches the host.
+  if(shooter==VF5R && same(name,"globfree64")){
+    if(!glSpan(a,8))return 0;
+    releaseBlock(get(a+4));put(a,0);put(a+4,0);return 1;
+  }
+  if(shooter==VF5R && same(name,"glob64")){
+    U out=boot.args[3],len=length(a);
+    if(b || n || len>=128 || !glSpan(out,16))return 0;
+    const char *pat=(const char*)address(a),*base=pat;
+    if(prefix(pat,"/home/disk0/"))base+=12;
+    else if(prefix(pat,"./"))base+=2;
+    U count=0,bytes=0,vec=0,offset=0;
+    memset(address(out),0,16);
+    for(U pass=0;pass<2;pass++){
+      for(U i=0;i<entryCount;i++){
+        const char *src=entries[i].path,*p=base,*q=src,*star=0,*retry=0;
+        while(*q){
+          if(*p=='*'){star=++p;retry=q;}
+          else if(*p==*q || (*p=='?' && *q!='/')){p++;q++;}
+          else if(star && *retry && *retry!='/'){q=++retry;p=star;}
+          else break;
+        }
+        while(*p=='*')p++;
+        if(*q || *p)continue;
+        U size=(base-pat)+(q-src)+1;
+        if(!pass)bytes+=size;
+        else{
+          put(vec+4*count,offset);
+          memcpy(address(offset),pat,base-pat);
+          memcpy(address(offset+(base-pat)),src,q-src+1);offset+=size;
+        }
+        count++;
+      }
+      if(!count){*result=3;return 1;}
+      if(!pass){
+        vec=allocateBlock(bytes+4*(count+1));if(!vec)return 0;
+        offset=vec+4*(count+1);count=0;
+      }
+    }
+    put(vec+4*count,0);put(out,count);put(out+4,vec);*result=0;return 1;
+  }
   // Directory cursors traverse only the original mounted ZIP.
   static struct {char prefix[128];U pos,len;} dirs[8];
   int dir=(rambo||shooter) && same(name,"opendir");
