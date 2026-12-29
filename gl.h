@@ -159,13 +159,20 @@ static void restoreColor(void){
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   if(shooter==VT3){
-    static U vp,mat[16],mode;
-    if(op==1243 && *(U*)ptr==0x8620)vp=((U*)ptr)[1];
-    if(op==974)mode=*(U*)ptr;
-    if(op==960 && mode==0x1701)memcpy(mat,*(U**)ptr,64);
-    if(op==170 && vp<100 && boot.frames==1700){
-      U row[24]={0x73100005,op,vp,glInt(0x8069),mode,activeFbo,*(U*)ptr,((U*)ptr)[1]};
-      memcpy(row+8,mat,64);memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+    static U vp,fpId,unit,tex;
+    if(op==1243){if(*(U*)ptr==0x8620)vp=((U*)ptr)[1];else fpId=((U*)ptr)[1];}
+    if(op==100)unit=*(U*)ptr-0x84c0;
+    if(op==113 && !unit && *(U*)ptr==0xde1)tex=((U*)ptr)[1];
+    if(op==170 && vp>100 && boot.frames==1700){
+      U row[24]={0x73100005,op,vp,fpId,tex,activeFbo,*(U*)ptr,((U*)ptr)[1],glInt(0x864b)};
+      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+    }
+    if(op==170 && boot.frames>1500){
+      if(boot.frames<1610 && vp<100)return 0;
+      if(boot.frames>=1610 && boot.frames<1660 && vp>=100)return 0;
+      if(boot.frames>=1660 && boot.frames<1760 && vp>=100 && vp<145)return 0;
+      if(boot.frames>=1760 && boot.frames<1820 && vp>=145)return 0;
+      if(boot.frames>=1820 && boot.frames<1880 && vp==2)return 0;
     }
   }
   // The driver keeps the error until glGetError. Polling after each
