@@ -187,7 +187,7 @@ static int streamIO(const char *name,U *result){
     if(streams[i].self==self){s=streams+i;break;}
     if(!streams[i].self && !s)s=streams+i;
   }
-  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R || shooter==VT3) && same(name,"_ZNSt13basic_filebufIcSt11char_traitsIcEE5closeEv") &&
      (!s || s->self!=self)){*result=0;return 1;}
   if(!s||!self)return 0;
   if(open){

@@ -351,14 +351,14 @@ static int runtime(const char *name) {
         *address(result+528+i*2)=v;*address(result+529+i*2)=v>>8;
       }
     }
-  }else if(shooter==VF5FS && IS("readlink")){
+  }else if((shooter==VF5FS || shooter==VF5R) && IS("readlink")){
     result=~0u;
     if(pathIs(a,"/proc/self/exe") && n){
       U len=n<15?n:15;
       if(!glSpan(b,len))return 0;
       memcpy(address(b),"/home/disk0/vf5",len);result=len;
     }
-  }else if(shooter==VF5FS && IS("strerror_r")){
+  }else if((shooter==VF5FS || shooter==VF5R) && IS("strerror_r")){
     result=CAB_SYS+0x7080;memcpy(address(result),"Guest I/O error",16);
   }else if(shooter==VF5FS && (IS("rmdir") || IS("rename") || IS("creat64")))result=~0u;
   else if(shooter && IS("strerror")){
@@ -502,12 +502,12 @@ static int runtime(const char *name) {
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
-  }else if(shooter==VF5FS && IS("_ZNSt15_List_node_base8transferEPS_S0_")){
+  }else if((shooter==VF5FS || shooter==VF5R) && IS("_ZNSt15_List_node_base8transferEPS_S0_")){
     if(a!=n && b!=n && a!=b){
       U before=get(b+4),tail=get(n+4),prev=get(a+4);
       put(before,n);put(n+4,before);put(prev,b);put(b+4,prev);put(tail,a);put(a+4,tail);
     }
-  }else if(shooter==VF5FS && IS("_ZNSt15_List_node_base4swapERS_S0_")){
+  }else if((shooter==VF5FS || shooter==VF5R) && IS("_ZNSt15_List_node_base4swapERS_S0_")){
     if(a!=b){
       U x=get(a),y=get(a+4),z=get(b),w=get(b+4);
       if(z==b){put(a,a);put(a+4,a);}
@@ -610,7 +610,7 @@ static int runtime(const char *name) {
     // Guest affinity has no effect on the single host interpreter.
   }else if(rambo && IS("clock")){
     result=(U)((uint64_t)boot.frames*1000000/60)+(boot.steps-frameStartSteps)/3001;
-  }else if(shooter==VF5FS && IS("nanosleep")){
+  }else if((shooter==VF5FS || shooter==VF5R) && IS("nanosleep")){
     if(!glSpan(a,8))return 0;
     U sec=get(a),ns=get(a+4);
     if(sec>0x7fffffff || ns>=1000000000){put(CAB_SYS+0x800,22);result=~0u;}
@@ -619,7 +619,7 @@ static int runtime(const char *name) {
       tasks[current].wake=boot.frames+(ticks>0x7fffffff?0x7fffffffu:(U)ticks);
       r[0]=0;ip=pop();yieldWorker();return 1;
     }else if(sec||ns)polling=1;
-  }else if ((IS("usleep") || (shooter && (IS("sched_yield") || (shooter==VF5FS && IS("pthread_yield")))) || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
+  }else if ((IS("usleep") || (shooter && (IS("sched_yield") || ((shooter==VF5FS || shooter==VF5R) && IS("pthread_yield")))) || (ghost && (IS("alcProcessContext") || IS("nanosleep")))) && current) {
     r[0] = 0;
     ip = pop();
     tasks[current].wake=boot.frames+1+(IS("usleep")?(U)((uint64_t)a*60/1000000):0);
@@ -691,7 +691,7 @@ static int runtime(const char *name) {
            IS("glutKeyboardUpFunc") || IS("glutSpecialFunc") ||
            IS("glutSpecialUpFunc") || IS("glutMouseFunc") ||
            IS("glutMotionFunc") || IS("glutJoystickFunc")) {
-  } else if (IS("malloc") || IS("realloc") || IS("_Znaj") || (shooter==VF5FS && IS("_ZnwjRKSt9nothrow_t")) || IS("calloc")) {
+  } else if (IS("malloc") || IS("realloc") || IS("_Znaj") || ((shooter==VF5FS || shooter==VF5R) && IS("_ZnwjRKSt9nothrow_t")) || IS("calloc")) {
     U len = IS("calloc") ? a * b : IS("realloc") ? b : a;
     if(IS("calloc") && b && len/b!=a){boot.error=1;return 1;}
     result=allocateBlock(len);
@@ -703,7 +703,7 @@ static int runtime(const char *name) {
       memcpy(address(result),address(a),len<prev?len:prev);
       releaseBlock(a);
     }
-  } else if (IS("free") || IS("_ZdlPv") || (shooter==VF5FS && IS("_ZdlPvRKSt9nothrow_t")) || IS("_ZdaPv") ||
+  } else if (IS("free") || IS("_ZdlPv") || ((shooter==VF5FS || shooter==VF5R) && IS("_ZdlPvRKSt9nothrow_t")) || IS("_ZdaPv") ||
              IS("_ZNSt24__default_alloc_templateILb1ELi0EE10deallocateEPvj")) {
     releaseBlock(a);
   }else if(gunGame && IS("sem_open")){
@@ -786,7 +786,7 @@ static int runtime(const char *name) {
       pathIs(b,"sndoutputExec")?0xffffff54:pathIs(b,"sndoutputDestroy")?0xffffff58:guestSoundSymbol(b);
   } else if (IS("setenv") ||
              IS("getenv") || IS("dlopen") || IS("iopl") || IS("usleep") ||
-             IS("kswap_collect") || (IS("sched_yield") || (shooter==VF5FS && IS("pthread_yield"))) || IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
+             IS("kswap_collect") || (IS("sched_yield") || ((shooter==VF5FS || shooter==VF5R) && IS("pthread_yield"))) || IS("sleep") || IS("signal") || IS("pthread_mutex_init") ||
              IS("pthread_mutex_lock") || IS("pthread_mutex_unlock") ||
              IS("pthread_mutex_destroy") || IS("pthread_mutexattr_init") ||
              IS("pthread_mutexattr_settype") ||
@@ -849,7 +849,7 @@ static int runtime(const char *name) {
     put(tm+28,days);
     while(mo<11&&days>=months[mo])days-=months[mo++];
     put(tm+12,days+1);put(tm+16,mo);put(tm+20,y-1900);result=tm;
-  } else if(IS("atof")||IS("__strtod_internal")||(shooter==VF5FS && IS("__strtof_internal"))){
+  } else if(IS("atof")||IS("__strtod_internal")||((shooter==VF5FS || shooter==VF5R) && IS("__strtof_internal"))){
     U p=a;
     while(*address(p)==' '||*address(p)==9)p++;
     int neg=*address(p)=='-';
@@ -1220,7 +1220,7 @@ static int runtime(const char *name) {
     memset(address(p+12+keep),(raw?b:n)&255,size-keep);*address(p+12+size)=0;
     if(!raw)put(a,p+12);
     result=raw?p+12:a;
-  } else if(shooter==VF5FS && IS("_ZNSs6insertEjPKcj")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("_ZNSs6insertEjPKcj")){
     U len=strsize(a),src=get(a),count=boot.args[3];
     if(b>len || len>1048576 || count>1048576-len || (count && !glSpan(n,count)))return 0;
     if(count){
@@ -1374,7 +1374,7 @@ static int runtime(const char *name) {
       if (result || !*address(p + i))
         break;
     }
-  } else if(shooter==VF5FS && IS("modf")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("modf")){
     union {double d;uint64_t u;} x={read64(sp+4)},whole=x;
     U exponent=(b>>20)&2047;
     if(exponent<1023)whole.u&=1ull<<63;
@@ -1382,9 +1382,9 @@ static int runtime(const char *name) {
     write64(n,whole.d);
     top=(top-1)&7;
     fp[top]=x.d==whole.d?((b>>31)?-0.0:0.0):x.d-whole.d;
-  } else if(shooter==VF5FS && IS("__isinff")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("__isinff")){
     result=(a&0x7fffffff)==0x7f800000?((a>>31)?~0u:1u):0;
-  } else if(shooter==VF5FS && (IS("nextafter") || IS("nextafterf"))){
+  } else if((shooter==VF5FS || shooter==VF5R) && (IS("nextafter") || IS("nextafterf"))){
     top=(top-1)&7;
     if(IS("nextafterf")){
       float x=fl(a),y=fl(b);
@@ -1400,9 +1400,9 @@ static int runtime(const char *name) {
       else x.u+=(x.d<y.d)==(x.d>0)?1ull:~0ull;
       fp[top]=x.d;
     }
-  } else if(shooter==VF5FS && IS("isinf")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("isinf")){
     result=(!a && (b&0x7fffffff)==0x7ff00000)?((b>>31)?~0u:1u):0;
-  } else if(shooter==VF5FS && IS("sincosf")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("sincosf")){
     put(b,bits(sine(fl(a))));put(n,bits(sine(fl(a)+1.5707963267948966)));
   } else if(IS("modff")){
     U exponent=(a>>23)&255;
@@ -1421,6 +1421,12 @@ static int runtime(const char *name) {
       mag=(mag+(unit>>1))&~(unit-1);
     }
     top=(top-1)&7;fp[top]=fl((a&0x80000000)|mag);
+  } else if(shooter==VF5R && IS("fabsf")){
+    top=(top-1)&7;fp[top]=fl(a&0x7fffffff);
+  } else if(shooter==VF5R && (IS("htonl") || IS("ntohl")))result=__builtin_bswap32(a);
+  else if(shooter==VF5R && IS("ntohs"))result=__builtin_bswap16(a);
+  else if(shooter==VF5R && IS("strnlen")){
+    result=0;while(result<b && !boot.error && *address(a+result))result++;
   } else if(IS("sqrtf")||IS("sqrt")){
     top=(top-1)&7;
     fp[top]=IS("sqrtf")?__builtin_sqrtf(fl(a)):__builtin_sqrt(read64(sp+4));
@@ -1734,7 +1740,7 @@ static int runtime(const char *name) {
     if(result)put(CAB_SYS+0x800,3);
   } else if(shooter==VF5FS && (IS("waitpid") || IS("execlp") || IS("umount"))){
     result=~0u;put(CAB_SYS+0x800,IS("waitpid")?10:2);
-  } else if(shooter==VF5FS && IS("inet_ntop")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("inet_ntop")){
     U len=boot.args[3],used=0;
     if(a!=2 || !glSpan(b,4) || !glSpan(n,len))return 0;
     B temp[16];
@@ -1746,9 +1752,9 @@ static int runtime(const char *name) {
     }
     if(used<=len){memcpy(address(n),temp,used);result=n;}
     else put(CAB_SYS+0x800,28);
-  } else if(shooter==VF5FS && IS("htons")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("htons")){
     result=((a&255)<<8)|((a>>8)&255);
-  } else if(shooter==VF5FS && IS("inet_pton")){
+  } else if((shooter==VF5FS || shooter==VF5R) && IS("inet_pton")){
     U part=0,addr=0,digits=0,shift=0;
     if(a!=2){result=~0u;put(CAB_SYS+0x800,97);}
     else for(U i=0;i<16;i++){
@@ -1815,7 +1821,7 @@ static int runtime(const char *name) {
     result = a >= 32 && a <= 126;
   else if (IS("isspace"))
     result = a == 32 || (a >= 9 && a <= 13);
-  else if (shooter==VF5FS && (IS("isalnum") || IS("iswalnum") || IS("isalpha")))
+  else if ((shooter==VF5FS || shooter==VF5R) && (IS("isalnum") || IS("iswalnum") || IS("isalpha")))
     result = ((a|32)-97u<26) || (!IS("isalpha") && a-48u<10);
   else if (IS("isdigit"))
     result = a >= 48 && a <= 57;
