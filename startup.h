@@ -286,6 +286,10 @@ static void step(void) {
   // The compatibility fragment program samples the diffuse map or
   // the compositing base from unit zero. Supply the missing Cg bindings.
   if(shooter==VT3 && !testBoot && (ip==0x81aa0f5 || ip==0x81ac623))r[0]=0;
+  if(shooter==VT3 && !testBoot && ip==0x81aa108)r[0]=1;
+  if(shooter==VT3 && !testBoot && ip==0x81a9fd4){
+    put(CAB_SYS+0x77a4,0);put(r[5]-0x1c,CAB_SYS+0x77a4);
+  }
   if(shooter==VT3 && !testBoot && ip==0x81a9ec0){
     // The matrix binding is a pointer to four byte-sized register indices.
     put(CAB_SYS+0x77a0,0x03020100);put(r[5]-0x1c,CAB_SYS+0x77a0);
@@ -300,8 +304,8 @@ static void step(void) {
     U layout=r[3],format=get(r[1]+0x2c);
     if(glSpan(layout,32) && get(layout)==~0u){
       put(layout,0);
-      if(format&0x40)put(layout+20,8);
-      else if(format&0x20)put(layout+16,8);
+      if(format&0x20)put(layout+16,8);
+      if(format&0x40)put(layout+20,11);
       if(format&0x200)put(layout+24,9);
       if(format&0x400)put(layout+28,10);
     }
