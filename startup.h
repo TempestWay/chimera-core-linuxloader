@@ -293,7 +293,7 @@ static void step(void) {
     U layout=r[3],format=get(r[1]+0x2c);
     if(glSpan(layout,20) && get(layout)==~0u){
       put(layout,0);
-      if(format&16)put(layout+16,8);
+      if(format&0x20)put(layout+16,8);
     }
   }
   // SBKX tests the Cg, vertex and fragment flags before constructing
