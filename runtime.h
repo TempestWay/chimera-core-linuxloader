@@ -155,7 +155,7 @@ static int runtime(const char *name) {
         maps[i].base=base;maps[i].ptr=ptr;maps[i].len=b;result=ptr;break;
       }
     }
-  }else if((shooter==VF5 || shooter==VF5FS) && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
+  }else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && (IS("strtok")||IS("strtok_r")||IS("strspn")||IS("strcspn"))){
     static U saved;
     B delimiters[256]={0};
     for(U i=0;i<1048576 && !boot.error;i++){
@@ -188,6 +188,14 @@ static int runtime(const char *name) {
   }else if(PAD_GAME && IS("XF86VidModeGetModeLine")){
     cabinetMode((CAB_SYS+0x60b0),(CAB_SYS+0x60b4));
     put(n,get(CAB_SYS+0x6000));memcpy(address(boot.args[3]),address(CAB_SYS+0x6004),36);result=1;
+  }else if(shooter==VT3 && IS("open") && (pathIs(a,"/dev/tts/0") || pathIs(a,"/dev/tts/1"))){
+    result=88+(*address(a+9)-'0');
+  }else if(shooter==VT3 && (a==88 || a==89) && (IS("read") || IS("write") || IS("tcflush") || IS("close") || IS("fcntl"))){
+    // No contactless card inserted. The arcade controls are on JVS.
+    result=IS("write")?n:0;
+  }else if(shooter==VT3 && IS("select") && (a==89 || a==90)){
+    if(b && glSpan(b,12))memset(address(b),0,12);
+    result=0;
   }else if(shooter==OR2 && IS("open") && (pathIs(a,"/dev/tts/0") || pathIs(a,"/dev/tts/1"))){
     result=88+(*address(a+9)-'0');
   }else if(shooter==OR2 && (a==88 || a==89) && (IS("read")||IS("write")||IS("ioctl")||
@@ -498,7 +506,7 @@ static int runtime(const char *name) {
   }
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS || shooter==VF5R) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
@@ -1209,7 +1217,7 @@ static int runtime(const char *name) {
     if(len)assign(a,data,len,1);
     if(size>b+n)assign(a,src+b+n,size-b-n,1);
     result=a;
-  } else if((shooter==VF5 || shooter==VF5FS) && (IS("_ZNSsC1EjcRKSaIcE") || IS("_ZNSs12_S_constructEjcRKSaIcE") || IS("_ZNSs6resizeEjc"))){
+  } else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && (IS("_ZNSsC1EjcRKSaIcE") || IS("_ZNSs12_S_constructEjcRKSaIcE") || IS("_ZNSs6resizeEjc"))){
     int raw=IS("_ZNSs12_S_constructEjcRKSaIcE");
     U size=raw?a:b,keep=IS("_ZNSs6resizeEjc")?strsize(a):0;
     if(size>1048576)return 0;
@@ -1228,7 +1236,7 @@ static int runtime(const char *name) {
       if(b<len)assign(a,src+b,len-b,1);
     }
     result=a;
-  } else if((shooter==VF5 || shooter==VF5FS) && IS("_ZNSs6insertEjRKSsjj")){
+  } else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && IS("_ZNSs6insertEjRKSsjj")){
     U len=strsize(a),src=get(a),other=strsize(n),from=get(n),pos=boot.args[3],count=boot.args[4];
     if(b>len || pos>other || len>1048576 || other>1048576)return 0;
     if(count>other-pos)count=other-pos;
@@ -1411,7 +1419,7 @@ static int runtime(const char *name) {
   } else if(IS("asinf")||IS("acosf")||IS("acos")||IS("asin")){
     double x=IS("asinf")||IS("acosf")?fl(a):read64(sp+4),y=__builtin_sqrt(1-x*x);
     top=(top-1)&7;fp[top]=prefix(name,"asin")?angle(x,y):angle(y,x);
-  } else if((shooter==VF5 || shooter==VF5FS) && IS("roundf")){
+  } else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && IS("roundf")){
     // IEEE binary32, halfway cases round away from zero.
     U mag=a&0x7fffffff,exp=mag>>23;
     if(exp<126)mag=0;
