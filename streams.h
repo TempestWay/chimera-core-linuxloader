@@ -18,9 +18,9 @@ static int vfStringBuffer(U a,U b){
 }
 static int streamIO(const char *name,U *result){
   U a=boot.args[0],b=boot.args[1],n=boot.args[2];
-  if(shooter==VF5FS && prefix(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE")){
+  if((shooter==VF5FS || shooter==VF5R) && prefix(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEE")){
     if(same(name,"_ZNSt15basic_streambufIcSt11char_traitsIcEEC2Ev")){
-      put(a,0x8bb2760);
+      put(a,shooter==VF5R?0x89a7030:0x8bb2760);
       for(U i=4;i<32;i+=4)put(a+i,0);
       *result=a;return 1;
     }
@@ -64,13 +64,13 @@ static int streamIO(const char *name,U *result){
       put(0x84e7978,144);
       put(0x84e7a34,0x84e7984);put(0x84e7a38,0x84e7998);
     }
-    if(shooter==VF5FS){
+    if(shooter==VF5FS || shooter==VF5R){
       put(a+12,0x1002);
       if(prefix(name,"_ZNSt9basic_ios"))put(a+120,b);
     }
     put(a+20,0);return 1;
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"_ZNSt8ios_baseD2Ev")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"_ZNSt8ios_baseD2Ev")){
     for(U i=0;i<STREAM_COUNT;i++)if(streams[i].ios==a)streams[i]=(InputStream){0};
     return 1;
   }
@@ -135,7 +135,7 @@ static int streamIO(const char *name,U *result){
   int writeChar=(shooter==VF5FS || shooter==VF5R) && (same(name,"_ZNSo3putEc") ||
       (prefix(name,"_ZStlsISt") && !same(name,"_ZStlsISt11char_traitsIcEERSt13basic_ostreamIcT_ES5_PKc")));
   if(writeBytes||writeChar||prefix(name,"_ZSt4endl")||prefix(name,"_ZStls")||prefix(name,"_ZNSolsE")){
-    if(shooter==VF5FS && get(a)==0x88ccacc){
+    if((shooter==VF5FS && get(a)==0x88ccacc) || (shooter==VF5R && get(a+4)==0x8764f28)){
       // prj::ostrstream has an inline, fixed-capacity buffer. The game
       // reserves one extra byte for str() to append its terminator.
       U p=get(a+24),end=get(a+28),src=b,len=0;
