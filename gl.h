@@ -182,6 +182,18 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
       memcpy(rows[slot],v,16);
     }
   }
+  if(shooter==VT3 && boot.frames==1750){
+    static U n,mode,vp,fpId;
+    if(op==974)mode=*(U*)ptr;
+    if(op==1243){U *args=(U*)ptr;if(args[0]==0x8620)vp=args[1];else fpId=args[1];}
+    if(n<46 && (op==960 || op==170 || op==1262 || op==1266 || op==1261 || op==1265)){
+      U row[24]={0x73100004,mode,op,vp,fpId,get(sp),get(sp+4),get(sp+8)};
+      if(op==960)memcpy(row+8,*(U**)ptr,64);
+      else if(op==1262 || op==1266)memcpy(row+8,*(U**)(ptr+8),16);
+      else for(U i=0;i<4;i++)row[8+i]=get(sp+12+4*i);
+      memcpy(boot.log[boot.logCount++%48],row,sizeof row);n++;
+    }
+  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;

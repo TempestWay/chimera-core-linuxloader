@@ -277,6 +277,12 @@ static void step(void) {
       return;
     }
   }
+  if(shooter==VF5R && ip==0x82aac2f){
+    U key=get(sp+4),src=get(key),size=get(key+4)-src;
+    U row[24]={0x71100001,r[0],get(sp),size,get(get(sp)+4),get(get(sp)+8)};
+    if(size<72 && glSpan(src,size))memcpy(row+6,address(src),size);
+    memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+  }
   // The standalone JSON unit-test constructor parses hardcoded samples
   // and exercises C++ exceptions. Leave the actual JSON reader in place.
   if(shooter==VF5R && ip==0x8069c82 && get(sp)==0x8067734){boot.pc=pop();return;}
