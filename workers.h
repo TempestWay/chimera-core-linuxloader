@@ -33,7 +33,7 @@ static void switchTo(U next) {
   current = next;
 }
 static int launch(U out, U fn, U param) {
-  if (created >= 11 || current)
+  if (created >= 11 || (current && shooter!=VT3))
     return 0;
   // SBXX uses more than 1 MiB on the main stack during initialization.
   // Keep the original top and all other titles' worker addresses stable.
@@ -43,6 +43,9 @@ static int launch(U out, U fn, U param) {
   put(out, id + 1);
   put(s, 0xffffffd0);
   put(s + 4, param);
+  // Tennis creates its input worker from another worker. Resume
+  // the creator at the first yield before dispatching other tasks.
+  tasks[id].parent=current;
   tasks[id].control = 0x37f;
   tasks[id].pc = fn;
   tasks[id].regs[4] = s;

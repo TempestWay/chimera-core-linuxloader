@@ -277,6 +277,9 @@ static void step(void) {
       return;
     }
   }
+  // The standalone JSON unit-test constructor parses hardcoded samples
+  // and exercises C++ exceptions. Leave the actual JSON reader in place.
+  if(shooter==VF5R && ip==0x8069c82 && get(sp)==0x8067734){boot.pc=pop();return;}
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
