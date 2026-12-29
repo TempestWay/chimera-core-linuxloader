@@ -207,7 +207,7 @@ static int streamIO(const char *name,U *result){
     int ok=fileIO("fopen",&fd,0);boot.args[0]=saved;
     if(!ok || fd<100 || fd>=100+FILE_COUNT)return 1;
     File *f=handles+fd-100;U size=f->size,id=f->id;f->id=0;
-    if(size>(shooter==VF5FS?8u<<20:1048576u) || (shooter==VF5FS && id>MAX_ENTRIES))return 0;
+    if(size>((shooter==VF5FS || shooter==VF5R)?8u<<20:1048576u) || ((shooter==VF5FS || shooter==VF5R) && id>MAX_ENTRIES))return 0;
     U p=allocateBlock(size+1);
     if(!p)return 0;
     if(size && !readEntry(id,0,address(p),size)){releaseBlock(p);return 0;}
@@ -233,7 +233,7 @@ static int streamIO(const char *name,U *result){
     int fromString=prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1ERKSs");
     U p=fromString?get(b):0,size=fromString?strsize(b):0;
     if(!fromString){assign(self+44,0,0,0);p=get(self+44);}
-    if(size>1048576 || !glSpan(p,size+1))return 0;
+    if(size>(8u<<20) || !glSpan(p,size+1))return 0;
     *s=(InputStream){self,self+48,p,size,0};
     put(self,0x89a6f8c);put(self+4,0);put(self+8,0x89a6e80);
     put(self+12,p);put(self+16,p);put(self+20,p+size);
@@ -242,12 +242,12 @@ static int streamIO(const char *name,U *result){
   }
   if(shooter==VF5R && prefix(name,"_ZNSi") && get(a)==0x89a6ff4){
     U p=get(a+48),size=strsize(a+48);
-    if(size>1048576 || !glSpan(p,size+1))return 0;
+    if(size>(8u<<20) || !glSpan(p,size+1))return 0;
     if(s->self!=a || s->data!=p)*s=(InputStream){a,a+52,p,size,0};
   }
   if(shooter==VF5R && s->self==self && prefix(name,"_ZNSi") && get(a)==0x89a6f8c && get(a+44)!=s->data){
     U p=get(a+44),size=strsize(a+44);
-    if(!glSpan(p,size+1) || size>1048576)return 0;
+    if(!glSpan(p,size+1) || size>(8u<<20))return 0;
     s->data=p;s->size=size;s->pos=0;
   }
   if(string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC2")){
