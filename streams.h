@@ -232,6 +232,7 @@ static int streamIO(const char *name,U *result){
   if(shooter==VF5R && string && prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1")){
     int fromString=prefix(name,"_ZNSt19basic_istringstreamIcSt11char_traitsIcESaIcEEC1ERKSs");
     U p=fromString?get(b):0,size=fromString?strsize(b):0;
+    if(fromString && p!=0x89a6d74)put(p-4,get(p-4)+1);
     if(!fromString){assign(self+44,0,0,0);p=get(self+44);}
     if(size>(8u<<20) || !glSpan(p,size+1))return 0;
     *s=(InputStream){self,self+48,p,size,0};
@@ -286,7 +287,7 @@ static int streamIO(const char *name,U *result){
       else{
         if(!glSpan(b,1))return 0;
         *address(b)=*address(s->data+s->pos++);put(a+4,1);
-        if(get(a)==0x8bb26fc)put(a+16,s->data+s->pos);
+        if(get(a)==0x8bb26fc || (shooter==VF5R && get(a)==0x89a6f8c))put(a+16,s->data+s->pos);
       }
       return 1;
     }

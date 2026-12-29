@@ -387,14 +387,21 @@ static int runtime(const char *name) {
         "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
         "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
         "MOV result.color, vertex.color;\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
+    static const char fx[]="!!ARBvp1.0\n"
+        "#var float4x4 g_transform_mat :  : c[0], 4 : -1 : 1\n"
+        "PARAM m[4] = {program.local[0..3]};\n"
+        "DP4 result.position.x, m[0], vertex.position;\nDP4 result.position.y, m[1], vertex.position;\n"
+        "DP4 result.position.z, m[2], vertex.position;\nDP4 result.position.w, m[3], vertex.position;\n"
+        "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.texcoord[0];\nEND\n";
     static const char fp[]="!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\n"
         "MUL result.color, c, fragment.color;\nEND\n";
     U profile=boot.args[3];
     if(profile!=6150 && profile!=7000)return 0;
-    U size=profile==6150?sizeof vp:sizeof fp;
+    int scene=get(sp)==0x81aec35 && profile==6150;
+    U size=scene?sizeof fx:profile==6150?sizeof vp:sizeof fp;
     result=allocateBlock(size);
     if(!result)return 0;
-    memcpy(address(result),profile==6150?vp:fp,size);
+    memcpy(address(result),scene?fx:profile==6150?vp:fp,size);
   }else if(shooter==VT3 && IS("cgIsProgramCompiled"))result=a!=0;
   else if(shooter==VT3 && IS("cgGetProgramString"))result=a;
   else if(shooter==VT3 && IS("cgDestroyProgram")){if(a)releaseBlock(a);}

@@ -182,7 +182,7 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
       memcpy(rows[slot],v,16);
     }
   }
-  if(shooter==VT3 && boot.frames==1750){
+  if(shooter==VT3 && boot.frames==1700){
     static U n,mode,vp,fpId;
     if(op==974)mode=*(U*)ptr;
     if(op==1243){U *args=(U*)ptr;if(args[0]==0x8620)vp=args[1];else fpId=args[1];}
