@@ -158,23 +158,6 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
-  if(shooter==VT3){
-    static U vp,fpId,unit,tex;
-    if(op==1243){if(*(U*)ptr==0x8620)vp=((U*)ptr)[1];else fpId=((U*)ptr)[1];}
-    if(op==100)unit=*(U*)ptr-0x84c0;
-    if(op==113 && !unit && *(U*)ptr==0xde1)tex=((U*)ptr)[1];
-    if(op==170 && vp>100 && boot.frames==1700){
-      U row[24]={0x73100005,op,vp,fpId,tex,activeFbo,*(U*)ptr,((U*)ptr)[1],glInt(0x864b)};
-      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-    }
-    if(op==170 && boot.frames>1500){
-      if(boot.frames<1610 && vp<100)return 0;
-      if(boot.frames>=1610 && boot.frames<1660 && vp>=100)return 0;
-      if(boot.frames>=1660 && boot.frames<1760 && vp>=100 && vp<145)return 0;
-      if(boot.frames>=1760 && boot.frames<1820 && vp>=145)return 0;
-      if(boot.frames>=1820 && boot.frames<1880 && vp==2)return 0;
-    }
-  }
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
   // SBXX uploads skinning matrices in consecutive triples starting at
@@ -968,6 +951,15 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(MIXED_ARRAYS)syncGhostArrays();
+    if(shooter==VT3 && boot.frames==1700 && indexBuffer && pointerOp && b>100){
+      U row[24]={0x73100006,b,ghostEnabled,vertexBuffer,captured[13],indices[0],glInt(0x8825),glInt(0x84e0),glInt(0x8069),glInt(0x8620),glInt(0x8804),glInt(0xb74)};
+      struct {U key;U *out;} q={0xba2,row+12};gpu(190,(uint64_t)&q,0,0,0,0);
+      q.key=0xc23;q.out=row+16;gpu(190,(uint64_t)&q,0,0,0,0);
+      if(vertexBuffer){
+        struct {U target;uint64_t offset,size;U *dst;} read={0x8892,0,16,row+20};gpu(387,(uint64_t)&read,0,0,0,0);
+      }
+      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
