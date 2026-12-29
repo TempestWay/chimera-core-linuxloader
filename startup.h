@@ -290,10 +290,15 @@ static void step(void) {
     // The matrix binding is a pointer to four byte-sized register indices.
     put(CAB_SYS+0x77a0,0x03020100);put(r[5]-0x1c,CAB_SYS+0x77a0);
   }
+  if(shooter==VT3 && !testBoot && ip==0x81a9fb4){
+    for(U j=0;j<210;j++)*address(CAB_SYS+0x77b0+j)=4+j;
+    put(r[5]-0x1c,CAB_SYS+0x77b0);
+  }
   // The .fx renderer has a separate layout from the Cg menu programs.
   // Supply compatibility aliases only for fields present in this stream.
   if(shooter==VT3 && !testBoot && ip==0x81ae8d4){
     U layout=r[3],format=get(r[1]+0x2c);
+    put(CAB_SYS+0x77ac,format);
     if(glSpan(layout,20) && get(layout)==~0u){
       put(layout,0);
       if(format&0x20)put(layout+16,8);
