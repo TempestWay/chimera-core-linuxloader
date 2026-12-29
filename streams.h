@@ -166,7 +166,15 @@ static int streamIO(const char *name,U *result){
     }
     U obj=a+(shooter==VF5?84:40);
     if(shooter==VF5 && get(a)!=0x85f7bac)return 0;
-    if(writeBytes){
+    if(shooter==VF5R && same(name,"_ZNSolsEPSt15basic_streambufIcSt11char_traitsIcEE")){
+      // Copy the unread get area into the destination stream. SBQU uses
+      // this overload to read the complete .a3da property text.
+      if(!glSpan(b,16))return 0;
+      U start=get(b+8),end=get(b+12);
+      if(end<start || end-start>(8u<<20) || !glSpan(start,end-start))return 0;
+      assign(obj,start,end-start,0);put(b+8,end);
+      for(U i=0;i<STREAM_COUNT;i++)if(streams[i].self==b-8)streams[i].pos=streams[i].size;
+    }else if(writeBytes){
       if(n && !glSpan(b,n))return 0;
       assign(obj,b,n,1);
     }else if(writeChar){
@@ -239,7 +247,7 @@ static int streamIO(const char *name,U *result){
     put(self,0x89a6f8c);put(self+4,0);put(self+8,0x89a6e80);
     put(self+12,p);put(self+16,p);put(self+20,p+size);
     put(self+24,0);put(self+28,0);put(self+32,0);put(self+40,(fromString?n:b)|8);put(self+44,p);
-    put(s->ios,0x89a6fa0);put(s->ios+20,0);*result=self;return 1;
+    put(s->ios+120,self+8);put(s->ios,0x89a6fa0);put(s->ios+20,0);*result=self;return 1;
   }
   if(shooter==VF5R && prefix(name,"_ZNSi") && get(a)==0x89a6ff4){
     U p=get(a+48),size=strsize(a+48);

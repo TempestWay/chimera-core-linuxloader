@@ -277,20 +277,6 @@ static void step(void) {
       return;
     }
   }
-  if(shooter==VF5R && (ip==0x8078b72 || ip==0x82aac2f)){
-    U obj=ip==0x8078b72?get(sp+4):get(sp),src=ip==0x8078b72?get(get(sp+8)+12):get(obj+4);
-    U row[24]={0x71100003,boot.frames,obj,get(sp),get(obj+4),get(obj+8)};
-    if(glSpan(src,72))memcpy(row+6,address(src),72);
-    memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-    if(ip==0x82aac2f){
-      for(U k=0;k<4;k++){
-        U loc=get(src+4*k);
-        row[0]=0x71100004;row[1]=loc;
-        if(glSpan(loc,72))memcpy(row+6,address(loc),72);
-        memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-      }
-    }
-  }
   // The standalone JSON unit-test constructor parses hardcoded samples
   // and exercises C++ exceptions. Leave the actual JSON reader in place.
   if(shooter==VF5R && ip==0x8069c82 && get(sp)==0x8067734){boot.pc=pop();return;}
