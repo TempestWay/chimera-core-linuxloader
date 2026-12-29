@@ -90,8 +90,8 @@ static int vfVisit(VfCast *c,U obj,U type,U depth){
     c->found=obj;
   }
   U kind=get(type);
-  if(kind==(shooter==VF5FS?0x8bb27a0:0x85f7998))return glSpan(type,12) && vfVisit(c,obj,get(type+8),depth+1);
-  if(kind!=(shooter==VF5FS?0x8bb2540:0x85f79c8))return kind==(shooter==VF5FS?0x8bb26b0:0x85f7b78);
+  if(kind==(shooter==VF5FS?0x8bb27a0:shooter==VF5R?0x89a7070:0x85f7998))return glSpan(type,12) && vfVisit(c,obj,get(type+8),depth+1);
+  if(kind!=(shooter==VF5FS?0x8bb2540:shooter==VF5R?0x89a6dc0:0x85f79c8))return kind==(shooter==VF5FS?0x8bb26b0:shooter==VF5R?0x89a6f40:0x85f7b78);
   if(!glSpan(type,16))return 0;
   U count=get(type+12);
   if(count>64 || !glSpan(type,16+count*8))return 0;
@@ -176,7 +176,7 @@ static int runtime(const char *name) {
         result=p-a;
       }
     }
-  }else if((shooter==VF5 || shooter==VF5FS) && IS("__dynamic_cast")){
+  }else if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && IS("__dynamic_cast")){
     if(a && glSpan(a,4)){
       U table=get(a);
       if(!glSpan(table-8,8))return 0;
@@ -1494,7 +1494,7 @@ static int runtime(const char *name) {
         if(c=='l'){isLong=1;c=*address(fmt++);}
       }
       if(!width || width>1048576)width=1048576;
-      if((shooter==VF5 || shooter==VF5FS) && (c=='f'||c=='e'||c=='g')){
+      if((shooter==VF5 || shooter==VF5FS || shooter==VF5R || shooter==VT3) && (c=='f'||c=='e'||c=='g')){
         int neg=*address(src)=='-';
         if(neg || *address(src)=='+')src++;
         U digits=0,dot=0;double v=0,scale=1;
@@ -1526,7 +1526,7 @@ static int runtime(const char *name) {
         while(*address(src)>32 && src-start<width && src-start<1048576)src++;
         if(!glSpan(dst,src-start+1)||!glSpan(start,src-start))return 0;
         memcpy(address(dst),address(start),src-start);*address(dst+src-start)=0;
-      }else if(shooter==OR2 && c=='0' && *address(fmt)=='8' && *address(fmt+1)=='x'){
+      }else if((shooter==OR2 || shooter==VT3) && c=='0' && *address(fmt)=='8' && (*address(fmt+1)|32)=='x'){
         fmt+=2;
         U v=0;
         while(src-start<8){

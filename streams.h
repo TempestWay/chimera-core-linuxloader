@@ -59,6 +59,9 @@ static int streamIO(const char *name,U *result){
       put(0x89a6d78,44);
       put(0x89a6fdc,0x89a6d84);put(0x89a6fe0,0x89a6d98);
     }
+    if(shooter==VT3 && testBoot){
+      put(0x820add0,92);put(0x820aeec,0x820addc);put(0x820aef0,0x820adf0);
+    }
     if(shooter==VT3 && !testBoot){
       // vt3_Lindbergh inlines the i386 ifstream constructor using its VTT.
       put(0x84e7978,144);put(0x84e7950,92);
