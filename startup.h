@@ -277,18 +277,19 @@ static void step(void) {
       return;
     }
   }
-  if(shooter==VF5R && boot.frames>1500 && (ip==0x8078b72 || ip==0x8078c0d)){
-    U row[24]={0x71100002,ip,r[0],get(sp),get(sp+4)};
-    U src=ip==0x8078b72?get(get(sp+8)+12):get(get(sp+4));
-    row[5]=src;
+  if(shooter==VF5R && (ip==0x8078b72 || ip==0x82aac2f)){
+    U obj=ip==0x8078b72?get(sp+4):get(sp),src=ip==0x8078b72?get(get(sp+8)+12):get(obj+4);
+    U row[24]={0x71100003,boot.frames,obj,get(sp),get(obj+4),get(obj+8)};
     if(glSpan(src,72))memcpy(row+6,address(src),72);
     memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-  }
-  if(shooter==VF5R && ip==0x82aac2f){
-    U key=get(sp+4),src=get(key),size=get(key+4)-src;
-    U row[24]={0x71100001,r[0],get(sp),size,get(get(sp)+4),get(get(sp)+8)};
-    if(size<72 && glSpan(src,size))memcpy(row+6,address(src),size);
-    memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+    if(ip==0x82aac2f){
+      for(U k=0;k<4;k++){
+        U loc=get(src+4*k);
+        row[0]=0x71100004;row[1]=loc;
+        if(glSpan(loc,72))memcpy(row+6,address(loc),72);
+        memcpy(boot.log[boot.logCount++%48],row,sizeof row);
+      }
+    }
   }
   // The standalone JSON unit-test constructor parses hardcoded samples
   // and exercises C++ exceptions. Leave the actual JSON reader in place.
@@ -296,7 +297,10 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
-  if(shooter==VT3 && !testBoot && ip==0x81a9ec0)put(r[5]-0x1c,0);
+  if(shooter==VT3 && !testBoot && ip==0x81a9ec0){
+    // The matrix binding is a pointer to four byte-sized register indices.
+    put(CAB_SYS+0x77a0,0x03020100);put(r[5]-0x1c,CAB_SYS+0x77a0);
+  }
   // The .fx renderer has a separate layout from the Cg menu programs.
   // Supply compatibility aliases only for fields present in this stream.
   if(shooter==VT3 && !testBoot && ip==0x81ae8d4){
