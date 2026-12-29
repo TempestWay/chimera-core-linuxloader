@@ -3,6 +3,10 @@ typedef struct { U id,size,pos,adx; } File;
 enum { FILE_COUNT=96 };
 static File handles[FILE_COUNT];
 static int glSpan(U ptr,U n);
+static int prefix(const char *,const char *);
+static U length(U);
+static void releaseBlock(U);
+static U allocateBlock(U);
 // Cabinet flags are ephemeral guest files. Never invoke a host shell.
 static U rideInitialized,mediaLogo,seatInitialized;
 static int fileIO(const char *name, U *result, U guestSp) {
