@@ -812,7 +812,7 @@ arraysAndDraw:
   // For client arrays hold only a guest offset and format until the draw.
   typedef struct {U base,vbo,op,step,width,unit;uint64_t layout[4];} Client;
   static Client arrays[29];
-  static U captured[29],profile[29][6];
+  static U captured[29];
   // SBXX draws overlays inside glPushClientAttrib / glPopClientAttrib.
   // Restore the emulated array state alongside the driver's saved pointers.
   if(shooter==VF5FS && !testBoot && (same(name,"glPushClientAttrib") || same(name,"glPopClientAttrib"))){
@@ -854,7 +854,6 @@ arraysAndDraw:
     Client *t=arrays+id;t->base=0;
     if(MIXED_ARRAYS){
       captured[id]=vertexBuffer;
-      if(shooter==VF5FS)for(U k=0;k<6;k++)profile[id][k]=get(sp+4+4*k);
       if(vertexBuffer)ghostReady|=1u<<id;
       else ghostReady&=~(1u<<id);
     }
@@ -878,6 +877,7 @@ arraysAndDraw:
   // GSE mixes VBO-backed attributes and client data. Use a bounded copy
   // of its element stream both for sizing client arrays and for the draw.
   static U indices[65536];
+  U fixedRestart=0;
   if(gunGame && (pointerOp==170||same(name,"glDrawArrays"))){
     U high=0;
     if(!pointerOp){
@@ -906,6 +906,12 @@ arraysAndDraw:
       checkedGL(387,(uint64_t)&read,0,0,0,0);
       for(U j=0;j<b;j++){
         U value=width==4?indices[j]:width==2?((uint16_t*)indices)[j]:((B*)indices)[j];
+        // SBXX separates triangle strips with the unsigned-short restart
+        // index. It is not a vertex and must not size a client array.
+        if(shooter==VF5FS && a==5 && width==2 && value==65535){
+          fixedRestart=1;
+          continue;
+        }
         if(value>high)high=value;
       }
     }
@@ -930,32 +936,6 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(MIXED_ARRAYS)syncGhostArrays();
-    if(shooter==VF5FS&&boot.frames==2050&&activeFbo==3&&pointerOp&&b==1173){
-      static U once;
-      if(!once++){
-        U row[24]={0xf5000008,high,indexBuffer,vertexBuffer,ghostClients,ghostReady,ghostEnabled};
-        if(indexBuffer)memcpy(row+7,indices,64);
-        memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-        for(U i=0;i<29;i++)if(ghostClients&(1u<<i)){
-          U item[24]={0xf5000009,i,captured[i],arrays[i].base};
-          memcpy(item+4,profile[i],24);
-          memcpy(boot.log[boot.logCount++%48],item,sizeof item);
-        }
-        if(captured[28]){
-          U bind[]={0x8892,captured[28]},cap=0;
-          checkedGL(104,(uint64_t)bind,0,0,0,0);
-          struct {U target,pname;U *value;} query={0x8892,0x8764,&cap};
-          checkedGL(385,(uint64_t)&query,0,0,0,0);
-          for(U j=0;j<12&&cap>=(j+1)*88;j++){
-            U item[24]={0xf500000a,cap};
-            struct {U target;uint64_t off,size;U *dst;} read={0x8892,j*88,88,item+2};
-            checkedGL(387,(uint64_t)&read,0,0,0,0);
-            memcpy(boot.log[boot.logCount++%48],item,sizeof item);
-          }
-          bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
-        }
-      }
-    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
@@ -964,7 +944,13 @@ arraysAndDraw:
       U bind[]={0x8893,0};
       checkedGL(104,(uint64_t)bind,0,0,0,0);
       struct {U mode,n,type;U *data;} draw={a,b,get(sp+12),indices};
+      // Use fixed-index restart for this draw only. The NV restart
+      // convention does not always survive the compatibility bridge.
+      U cap=0x8d69;
+      U restore=fixedRestart && !checkedGL(475,(uint64_t)&cap,0,0,0,0);
+      if(restore)checkedGL(172,(uint64_t)&cap,0,0,0,0);
       checkedGL(170,(uint64_t)&draw,0,0,0,0);
+      if(restore)checkedGL(165,(uint64_t)&cap,0,0,0,0);
       bind[1]=indexBuffer;
       checkedGL(104,(uint64_t)bind,0,0,0,0);
       glCalls++;return 1;
