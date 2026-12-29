@@ -158,27 +158,6 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
-  if(shooter==VT3 && !testBoot){
-    static U v[16],vp,stride;
-    if(op==1243 && *(U*)ptr==0x8620)vp=((U*)ptr)[1];
-    if(op==266 && !*(U*)ptr)stride=((U*)ptr)[4];
-    if(op==1266 && *(U*)ptr==0x8620 && ((U*)ptr)[1]<4)memcpy(v+4*((U*)ptr)[1],*(U**)(ptr+8),16);
-    if(op==170 && vp>100){
-      if(boot.frames==1700 && activeFbo==screen){
-        uint16_t *ix=*(uint16_t**)(ptr+16);
-        U row[24]={0x73100009,vp,stride,((U*)ptr)[1],glInt(0x8894),ix[0],ix[1],ix[2]};
-        memcpy(row+8,v,64);memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-        for(U i=0;i<3;i++){
-          struct {U target;uint64_t offset,size;U *dst;} read={0x8892,stride*ix[i],12,row+8+3*i};
-          gpu(387,(uint64_t)&read,0,0,0,0);
-        }
-        row[0]++;memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-      }
-      U mode=0x1701;gpu(974,(uint64_t)&mode,0,0,0,0);gpu(1001,0,0,0,0,0);
-      U *matrix=v;gpu(960,(uint64_t)&matrix,0,0,0,0);
-      uint64_t x=gpu(op,ptr,b,c,d,e);gpu(998,0,0,0,0,0);return x;
-    }
-  }
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
   // SBXX uploads skinning matrices in consecutive triples starting at
@@ -976,6 +955,14 @@ arraysAndDraw:
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
     U offset = get(sp + 4 + count * 4);
+    if(shooter==VT3 && pointerOp==170 && indexBuffer && (ghostEnabled&8192)){
+      U pos=0,uv=8;
+      gpu(173,(uint64_t)&pos,0,0,0,0);
+      if(ghostEnabled&(1u<<21))gpu(173,(uint64_t)&uv,0,0,0,0);
+      struct {U mode,n,type;uint64_t offset;} draw={a,b,get(sp+12),offset};
+      checkedGL(170,(uint64_t)&draw,0,0,0,0);
+      glCalls++;return 1;
+    }
     if(MIXED_ARRAYS && pointerOp==170 && indexBuffer){
       U bind[]={0x8893,0};
       checkedGL(104,(uint64_t)bind,0,0,0,0);
