@@ -277,6 +277,15 @@ static void step(void) {
       return;
     }
   }
+  // SBQU's static weak_ptr test deliberately throws and immediately
+  // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
+  if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
+  // The SBKX effects constructor needs the guest Cg manager even if
+  // the renderer did not request it when graphics was initialized.
+  if(shooter==VT3 && !testBoot && ip==0x81aeba8 && !get(0x8534054)){
+    *address(0x88d4850)=1;
+    push(ip);boot.pc=0x8272b34;return;
+  }
   if(shooter==VF5FS && ip==FS_OFFLINE){boot.pc=pop();return;}
   if(shooter==VF5){
     for(U j=0;j<sizeof vfOffline/sizeof *vfOffline;j++)if(ip==vfOffline[j]){

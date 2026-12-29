@@ -276,8 +276,6 @@ static int startGame(void) {
       put(0x8bb27e0+4*i,i<2?0x8bb26fc:0x8bb2710);
     }
   }
-  // SBKX uses the Cg manager for its .fx passes. Enable it before initialization.
-  if(shooter==VT3 && !testBoot)*address(0x88d4850)=1;
   if(shooter==VF5R)put(0x89a7094,0x3ffffffc);
   sp = STACK + sizeof stack - 64;
   int passTest=testBoot && shooter!=VT3 && shooter!=OR2;
