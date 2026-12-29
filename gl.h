@@ -158,10 +158,18 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
-  if(shooter==VT3 && !testBoot && op==1266 && *(U*)ptr==0x8620){
-    U vec[6]={0x8620,((U*)ptr)[1]};
-    memcpy(vec+2,*(U**)(ptr+8),16);
-    return gpu(1265,(uint64_t)vec,0,0,0,0);
+  // SBKX supplies position and texture through generic Cg aliases.
+  // Use conventional arrays for the corresponding ARBvp inputs.
+  if(shooter==VT3 && !testBoot && (op==266 || op==173 || op==166)){
+    const U *x=(const U*)ptr;
+    if(!x[0] || x[0]==8){
+      if(op==266){
+        struct {U size,type,stride;uint64_t offset;} arr={x[1],x[2],x[4],*(uint64_t*)(ptr+24)};
+        return gpu(x[0]?1124:1125,(uint64_t)&arr,0,0,0,0);
+      }
+      U state=x[0]?0x8078:0x8074;
+      return gpu(op==173?1115:1113,(uint64_t)&state,0,0,0,0);
+    }
   }
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
