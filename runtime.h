@@ -469,9 +469,16 @@ static int runtime(const char *name) {
     int weights=scene && !post ? (gsFind(src,end,"VERTEX_BLEND (4)")?4:gsFind(src,end,"VERTEX_BLEND (2)")?2:0):0;
     const char *program=weights==4?skin4:weights==2?skin2:post?quad:scene?fx:profile==6150?vp:fp;
     U size=1;while(program[size-1])size++;
-    result=allocateBlock(size);
+    int material=get(sp)==0x81aec35 && profile==7000;
+    result=allocateBlock(size+(material?16:0));
     if(!result)return 0;
     memcpy(address(result),program,size);
+    if(material){
+      const char *names[]={"DIFFUSE_MAP (1)","ILLUMINATION_MAP (1)","DIFFUSE_MAP_UV_1 (1)","ILLUMINATION_MAP_UV_1 (1)","READ_PROJECTION_SHADOW (1)","READ_PLANAR_SHADOW (1)","WRITE_PLANAR_SHADOW (1)","READ_DEPTH (1)"};
+      B *tag=address(result)+size-1;tag[0]='#';
+      for(int i=0;i<8;i++)tag[i+1]=gsFind(src,end,names[i])?'1':'0';
+      tag[9]='\n';tag[10]=0;
+    }
   }else if(shooter==VT3 && IS("cgIsProgramCompiled"))result=a!=0;
   else if(shooter==VT3 && IS("cgGetProgramString"))result=a;
   else if(shooter==VT3 && IS("cgDestroyProgram")){if(a)releaseBlock(a);}
