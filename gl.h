@@ -158,22 +158,10 @@ static void restoreColor(void){
 }
 static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
-  if(shooter==VT3 && boot.frames==1700){
-    static U vp,last;
-    if(op==1243 && *(U*)ptr==0x8620)vp=((U*)ptr)[1];
-    if(activeFbo==screen && (op==126 || op==109 || (op==170 && vp!=last))){
-      U row[24]={0x73100008,op,vp,last,*(U*)ptr,glInt(0x8ca6),glInt(0x8caa),glInt(0xc11)};
-      struct {U x,y,w,h,format,type;U *ptr;} q={680,384,4,1,0x1908,0x1401,row+8};
-      gpu(217,(uint64_t)&q,0,0,0,0);
-      q.format=0x1902;q.type=0x1406;q.ptr=row+12;gpu(217,(uint64_t)&q,0,0,0,0);
-      memcpy(row+16,rects[1].scissor,16);
-      row[20]=gpu(188,0,0,0,0,0);
-      if(op==170){
-        uint64_t x=gpu(op,ptr,b,c,d,e);row[21]=gpu(188,0,0,0,0,0);
-        memcpy(boot.log[boot.logCount++%48],row,sizeof row);last=vp;return x;
-      }
-      memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-    }
+  if(shooter==VT3 && !testBoot && op==1266 && *(U*)ptr==0x8620){
+    U vec[6]={0x8620,((U*)ptr)[1]};
+    memcpy(vec+2,*(U**)(ptr+8),16);
+    return gpu(1265,(uint64_t)vec,0,0,0,0);
   }
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.

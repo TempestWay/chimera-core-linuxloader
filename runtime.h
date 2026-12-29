@@ -391,7 +391,7 @@ static int runtime(const char *name) {
         "#var float4x4 g_transform_mat :  : c[0], 4 : -1 : 1\n"
         "PARAM m[4] = {program.local[0..3]};\n"
         "DP4 result.position.x, m[0], vertex.attrib[0];\nDP4 result.position.y, m[1], vertex.attrib[0];\n"
-        "DP4 result.position.z, m[2], vertex.attrib[0];\nDP4 result.position.w, m[3], vertex.attrib[0];\n"
+        "MOV result.position.z, {0}.x;\nDP4 result.position.w, m[3], vertex.attrib[0];\n"
         "MOV result.color, {1,1,1,1};\nMOV result.texcoord[0], vertex.attrib[8];\nEND\n";
     static const char fp[]="!!ARBfp1.0\nTEMP c;\nTEX c, fragment.texcoord[0], texture[0], 2D;\n"
         "MUL result.color, c, fragment.color;\nEND\n";
