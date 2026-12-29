@@ -951,35 +951,6 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(MIXED_ARRAYS)syncGhostArrays();
-    if(shooter==VF5FS&&boot.frames==2050&&activeFbo==3&&pointerOp&&b==1173){
-      static U once;
-      if(!once++){
-          static U data[10140];
-          U cap=0;
-          struct {U target,pname;U *value;} q={0x8892,0x8764,&cap};
-          checkedGL(385,(uint64_t)&q,0,0,0,0);
-          if(cap==sizeof data){
-            struct {U target;uint64_t off,size;U *dst;} read={0x8892,0,cap,data};
-            checkedGL(387,(uint64_t)&read,0,0,0,0);
-            U row[24]={0xf5000011};
-            for(U k=0;k<507;k++){
-              for(U l=0;l<20;l++){
-                U v=data[k*20+l]&0x7fffffff;
-                if(v>row[l+1] && (l<16||v!=0x437f0000))row[l+1]=v;
-              }
-            }
-            memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-          }
-        for(U j=0;j<6;j++){
-          U row[24]={0xf5000010,j*5};
-          for(U k=0;k<5 && 5*j+k<193;k++){
-            struct {U target,index;U *dst;} query={0x8620,32+5*j+k,row+2+4*k};
-            checkedGL(1249,(uint64_t)&query,0,0,0,0);
-          }
-          memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-        }
-      }
-    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
