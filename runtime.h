@@ -116,10 +116,10 @@ static int runtime(const char *name) {
   if(shooter && IS("glXCreateContextWithConfigSGIX"))name="glXCreateNewContext";
   if(shooter && IS("glXDestroyGLXPbufferSGIX"))name="glXDestroyPbuffer";
   if(shooter && IS("open64"))name="open";
-  if(shooter==VF5 && IS("mallinfo")){
+  if((shooter==VF5 || shooter==VF5R) && IS("mallinfo")){
     // The i386 caller supplies storage for ten 32-bit counters.
     if(!glSpan(a,40))return 0;
-    U arena=heap-0xb500000,freeBytes=0,freeCount=0;
+    U arena=heap-(shooter==VF5?0xb500000:0xad00000),freeBytes=0,freeCount=0;
     for(U i=0;i<blockCount;i++)if(!blocks[i].used){
       freeBytes+=blocks[i].capacity;freeCount++;
     }
@@ -274,6 +274,7 @@ static int runtime(const char *name) {
     put(boot.args[3],value);
   }else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/atr_init"))rideInitialized=1;
   else if(shooter && IS("system") && pathIs(a,"touch /var/tmp/mwlogo"))mediaLogo=1;
+  else if(shooter==VT3 && IS("utime") && pathIs(a,"/var/tmp/warning"))result=0;
   else if(shooter==LGJSP && (IS("utime")||IS("unlink")||IS("remove")||IS("creat")) && pathIs(a,"/var/tmp/seatini")){
     if(IS("utime"))result=seatInitialized?0:~0u;
     else if(IS("creat")){
@@ -506,7 +507,7 @@ static int runtime(const char *name) {
   }
   else if(ghost && (IS("inflateInit2_")||IS("inflate")||IS("inflateEnd"))){
     if(!gsZlib(a,b,IS("inflateInit2_"),IS("inflateEnd"),&result))return 0;
-  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS || shooter==VF5R) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
+  }else if((rambo || shooter==VT3 || shooter==VF5R || shooter==VF5 || shooter==VF5FS) && name[0]=='_' && name[1]=='Z' && streamIO(name,&result)){}
   else if((rambo||ghost||shooter) && IS("_ZNSt15_List_node_base4hookEPS_")){
     U prev=get(b+4);
     put(a,b);put(a+4,prev);put(prev,a);put(b+4,a);
@@ -1852,7 +1853,7 @@ static int runtime(const char *name) {
     return 0;
   r[0] = result;
   ip = pop();
-  if(shooter==VF5 && (IS("mallinfo") || IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")))sp+=4;
+  if((shooter==VF5 || shooter==VF5R) && (IS("mallinfo") || IS("_ZNKSt15basic_stringbufIcSt11char_traitsIcESaIcEE3strEv")))sp+=4;
   if(PAD_GAME && (IS("ldiv") || IS("_ZNSi5tellgEv") || ((shooter==VF5FS || shooter==VF5R) && IS("_ZNKSt19basic_ostringstreamIcSt11char_traitsIcESaIcEE3strEv"))))sp+=4;
   return 1;
 }
