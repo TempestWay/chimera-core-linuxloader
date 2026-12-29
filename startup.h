@@ -283,6 +283,11 @@ static void step(void) {
   // SBQU's static weak_ptr test deliberately throws and immediately
   // catches bad_weak_ptr. Resume at its cleanup, retaining the releases.
   if(shooter==VF5R && ip==0x8085c8d){boot.pc=0x8085de9;return;}
+  // Initialize the event pool before a nested input worker can consume it.
+  if(shooter==VT3 && !testBoot && (ip==0x826b9e2 || ip==0x826b914 || ip==0x826bc33)){
+    U next=get(0x8533240);
+    if(next<0x850f240)put(0x8533240,0x850f240);
+  }
   // The SBKX effects constructor needs the guest Cg manager even if
   // the renderer did not request it when graphics was initialized.
   if(shooter==VT3 && !testBoot && ip==0x81aeba8 && !get(0x8534054)){

@@ -19,7 +19,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     "121\n","nameserver 192.168.32.1\n",
     "192.168.32.200\n","255.255.255.0\n","192.168.32.1\n",""
   };
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"popen")){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"popen")){
     // Return the output of the cabinet's fixed queries as plain data.
     const char *fields[]={
       "ifconfig eth0 | grep \"inet addr\" | awk '{print $2;}'| sed s#addr:##",
@@ -35,7 +35,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       report=3+(i==4?0:i);offset=0;*result=197;return 1;
     }
   }
-  if((shooter==VF5 || shooter==VF5FS) && same(name,"fgets") && n==197){
+  if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && same(name,"fgets") && n==197){
     const char *s=report<3?reports[report]:network[report-3];
     if(!b || !s[offset]){*result=0;return 1;}
     U i=0;
@@ -63,9 +63,9 @@ static int fileIO(const char *name, U *result, U guestSp) {
   // Directory cursors traverse only the original mounted ZIP.
   static struct {char prefix[128];U pos,len;} dirs[8];
   int dir=(rambo||shooter) && same(name,"opendir");
-  int wideDir=shooter==VF5FS && same(name,"readdir64_r");
+  int wideDir=(shooter==VF5FS || shooter==VF5R) && same(name,"readdir64_r");
   if((rambo||shooter) && (same(name,"readdir")||same(name,"closedir")||wideDir||
-      (shooter==VF5FS && same(name,"rewinddir")))){
+      ((shooter==VF5FS || shooter==VF5R) && same(name,"rewinddir")))){
     U k=a-210;
     if(k>=8 || !dirs[k].len)return 0;
     if(same(name,"closedir")){dirs[k].len=0;return 1;}
@@ -106,7 +106,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     }
     return 0;
   }
-  int stat=gunGame && (same(name,"__xstat") || same(name,"__lxstat") || (PAD_GAME && (same(name,"__xstat64") || (shooter==VF5FS && same(name,"__lxstat64")))));
+  int stat=gunGame && (same(name,"__xstat") || same(name,"__lxstat") || (PAD_GAME && (same(name,"__xstat64") || ((shooter==VF5FS || shooter==VF5R) && same(name,"__lxstat64")))));
   if(dir || stat || same(name, "fopen") || same(name,"fopen64") || same(name, "open")) {
     if(stat)a=b;
     for (U i = 0; i < 127; i++)
@@ -193,7 +193,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
       id=lookupEntry(local);
     }
     U len=0;
-    if((shooter==VF5 || shooter==VF5FS) && (same(path,"/var/run/dhcpcd-eth0.pid") || same(path,"/etc/resolv.conf"))){
+    if((shooter==VF5 || shooter==VF5FS || shooter==VF5R) && (same(path,"/var/run/dhcpcd-eth0.pid") || same(path,"/etc/resolv.conf"))){
       U idx=same(path,"/etc/resolv.conf")?5:4;
       id=MAX_ENTRIES+6+idx;while(network[idx][len])len++;
     }
@@ -217,7 +217,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     if(!id)return 0;
     if(id<=MAX_ENTRIES)len=entries[id-1].size;
     if(stat){
-      for(U i=0;i<((same(name,"__xstat64") || (shooter==VF5FS && same(name,"__lxstat64")))?96u:88u);i+=4)put(n+i,0);
+      for(U i=0;i<((same(name,"__xstat64") || ((shooter==VF5FS || shooter==VF5R) && same(name,"__lxstat64")))?96u:88u);i+=4)put(n+i,0);
       put(n+16,0100644);put(n+20,1);put(n+44,len);
       *result=0;return 1;
     }
@@ -295,7 +295,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     }
     f->pos+=used;
   }
-  else if (same(name, "ftell") || (shooter==VF5FS && same(name,"ftello64")))
+  else if (same(name, "ftell") || ((shooter==VF5FS || shooter==VF5R) && same(name,"ftello64")))
     *result = pos;
   else if (same(name, "feof"))
     *result = pos >= f->size;
@@ -310,7 +310,7 @@ static int fileIO(const char *name, U *result, U guestSp) {
     uint64_t target=(base==2?f->size:base==1?pos:0)+delta;
     if(base>2 || target>(wide?0xffffffffull:0x7fffffffull))*result=~0u;
     else *result=f->pos=(U)target;
-  }else if(shooter==VF5FS && same(name,"fseeko64")){
+  }else if((shooter==VF5FS || shooter==VF5R) && same(name,"fseeko64")){
     U base=boot.args[3];
     uint64_t off=(base==2?f->size:base==1?pos:0)+(b|((uint64_t)n<<32));
     if(base>2 || off>f->size)*result=~0u;
