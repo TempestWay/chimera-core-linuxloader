@@ -182,10 +182,6 @@ static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
       memcpy(rows[slot],v,16);
     }
   }
-  if(shooter==VT3 && boot.frames==(testBoot?400:1100) && op==960){
-    U row[18]={0x73100003,get(sp)};
-    memcpy(row+2,*(U**)ptr,64);memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
