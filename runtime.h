@@ -399,17 +399,12 @@ static int runtime(const char *name) {
     if(profile!=6150 && profile!=7000)return 0;
     static const char quad[]="!!ARBvp1.0\nMOV result.position, vertex.position;\n"
         "MOV result.color, {1,1,1,1};\nMAD result.texcoord[0], vertex.position, {0.5,0.5,0,0}, {0.5,0.5,0,1};\nEND\n";
-    static const char debugFP[]="!!ARBfp1.0\nMOV result.color, {1,0.5,0,1};\nEND\n";
-    if(get(sp)==0x81aec35 && profile==7000){
-      result=allocateBlock(sizeof debugFP);if(!result)return 0;memcpy(address(result),debugFP,sizeof debugFP);
-    }else{
     int scene=get(sp)==0x81aec35 && profile==6150;
     int post=scene && gsFind(address(n),address(n)+length(n),"g_off") && !gsFind(address(n),address(n)+length(n),"g_transform_mat");
     U size=post?sizeof quad:scene?sizeof fx:profile==6150?sizeof vp:sizeof fp;
     result=allocateBlock(size);
     if(!result)return 0;
     memcpy(address(result),post?quad:scene?fx:profile==6150?vp:fp,size);
-    }
   }else if(shooter==VT3 && IS("cgIsProgramCompiled"))result=a!=0;
   else if(shooter==VT3 && IS("cgGetProgramString"))result=a;
   else if(shooter==VT3 && IS("cgDestroyProgram")){if(a)releaseBlock(a);}
