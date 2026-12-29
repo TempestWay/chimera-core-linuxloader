@@ -160,6 +160,28 @@ static U glCalls;
 static uint64_t checkedGL(U op, uint64_t ptr, U b, U c, U d, U e) {
   // The driver keeps the error until glGetError. Polling after each
   // call doubles the number of crossings on HOTD4's immediate renderer.
+  // SBXX uploads skinning matrices in consecutive triples starting at
+  // env[32]. Some simulated joints produce coefficients near 1e24.
+  // Use the corresponding row of the preceding joint for these outliers
+  // so a broken attachment cannot cover the arena or poison auto-exposure.
+  if(shooter==VF5FS && op==1262){
+    const U *args=(const U*)ptr;
+    if(args[0]==0x8620 && args[1]>=32 && args[1]<224){
+      static U rows[3][4],next;
+      U slot=(args[1]-32)%3;
+      const U *v=*(const U**)(ptr+8);
+      if(args[1]==32 || args[1]!=next){
+        memset(rows,0,sizeof rows);
+        for(U i=0;i<3;i++)rows[i][i]=0x3f800000;
+      }
+      next=args[1]+1;
+      for(U i=0;i<4;i++)if((v[i]&0x7fffffff)>0x47800000){
+        struct {U target,index;U *value;} safe={args[0],args[1],rows[slot]};
+        return gpu(op,(uint64_t)&safe,b,c,d,e);
+      }
+      memcpy(rows[slot],v,16);
+    }
+  }
   if(gunGame)return gpu(op,ptr,b,c,d,e);
   static int inside;
   static U pendingError;
@@ -877,7 +899,6 @@ arraysAndDraw:
   // GSE mixes VBO-backed attributes and client data. Use a bounded copy
   // of its element stream both for sizing client arrays and for the draw.
   static U indices[65536];
-  U fixedRestart=0;
   if(gunGame && (pointerOp==170||same(name,"glDrawArrays"))){
     U high=0;
     if(!pointerOp){
@@ -906,12 +927,6 @@ arraysAndDraw:
       checkedGL(387,(uint64_t)&read,0,0,0,0);
       for(U j=0;j<b;j++){
         U value=width==4?indices[j]:width==2?((uint16_t*)indices)[j]:((B*)indices)[j];
-        // SBXX separates triangle strips with the unsigned-short restart
-        // index. It is not a vertex and must not size a client array.
-        if(shooter==VF5FS && a==5 && width==2 && value==65535){
-          fixedRestart=1;
-          continue;
-        }
         if(value>high)high=value;
       }
     }
@@ -936,19 +951,6 @@ arraysAndDraw:
       bind[1]=vertexBuffer;checkedGL(104,(uint64_t)bind,0,0,0,0);
     }
     if(MIXED_ARRAYS)syncGhostArrays();
-    if(shooter==VF5FS&&boot.frames==2050&&activeFbo==3&&pointerOp&&b==1173){
-      static U once;
-      if(!once++){
-        for(U j=0;j<39;j++){
-          U row[24]={0xf5000010,j*5};
-          for(U k=0;k<5 && 5*j+k<193;k++){
-            struct {U target,index;U *dst;} query={0x8620,32+5*j+k,row+2+4*k};
-            checkedGL(1249,(uint64_t)&query,0,0,0,0);
-          }
-          memcpy(boot.log[boot.logCount++%48],row,sizeof row);
-        }
-      }
-    }
   }
   if (pointerOp) {
     U count = pointerOp == 266 ? 5 : (pointerOp == 1120 || pointerOp == 1163) ? 2 : 3;
@@ -957,13 +959,7 @@ arraysAndDraw:
       U bind[]={0x8893,0};
       checkedGL(104,(uint64_t)bind,0,0,0,0);
       struct {U mode,n,type;U *data;} draw={a,b,get(sp+12),indices};
-      // Use fixed-index restart for this draw only. The NV restart
-      // convention does not always survive the compatibility bridge.
-      U cap=0x8d69;
-      U restore=fixedRestart && !checkedGL(475,(uint64_t)&cap,0,0,0,0);
-      if(restore)checkedGL(172,(uint64_t)&cap,0,0,0,0);
       checkedGL(170,(uint64_t)&draw,0,0,0,0);
-      if(restore)checkedGL(165,(uint64_t)&cap,0,0,0,0);
       bind[1]=indexBuffer;
       checkedGL(104,(uint64_t)bind,0,0,0,0);
       glCalls++;return 1;
